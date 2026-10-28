@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
 import { env } from '../env.js';
+import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { notifyJuristOfBooking } from '../notify.js';
 import { BOOKING_OPTIONS, PROFESSIONAL_IDS, PROFESSIONALS } from '../professionals.js';
@@ -13,7 +14,6 @@ bookingsRouter.get('/professionals', (_req, res) => {
 });
 
 const createBookingSchema = z.object({
-  userId: z.string().min(1).max(100),
   professionalId: z.enum(PROFESSIONAL_IDS as [string, ...string[]]),
   option: z.enum(BOOKING_OPTIONS),
   name: z.string().trim().min(1).max(200),
@@ -22,10 +22,10 @@ const createBookingSchema = z.object({
   question: z.string().trim().min(1).max(4000),
 });
 
-bookingsRouter.post('/bookings', validateBody(createBookingSchema), async (req, res, next) => {
+bookingsRouter.post('/bookings', requireAuth, validateBody(createBookingSchema), async (req, res, next) => {
   try {
     const input = req.body as z.infer<typeof createBookingSchema>;
-    const booking = await db.booking.create({ data: input });
+    const booking = await db.booking.create({ data: { ...input, userId: req.userId! } });
     const professional = PROFESSIONALS.find((p) => p.id === input.professionalId)!;
     void notifyJuristOfBooking({ ...input, professionalName: professional.name });
     res.status(201).json({ id: booking.id, status: booking.status });

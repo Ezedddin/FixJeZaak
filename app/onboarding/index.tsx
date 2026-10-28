@@ -24,7 +24,6 @@ export default function OnboardingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const completeOnboarding = useAuthStore((state) => state.completeOnboarding);
-  const login = useAuthStore((state) => state.login);
   const [index, setIndex] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
 
@@ -37,7 +36,7 @@ export default function OnboardingScreen() {
 
   function goNext() {
     if (isLast) {
-      startFirstCase();
+      finish();
       return;
     }
     const nextIndex = index + 1;
@@ -45,15 +44,11 @@ export default function OnboardingScreen() {
     setIndex(nextIndex);
   }
 
-  function startFirstCase() {
-    login();
+  // Signing in with Google covers both new and existing accounts, so every
+  // way out of the onboarding leads to the same login screen.
+  function finish() {
     completeOnboarding();
-    router.replace('/(tabs)');
-  }
-
-  function useExistingAccount() {
-    completeOnboarding();
-    router.push('/login');
+    router.replace('/login');
   }
 
   return (
@@ -90,13 +85,13 @@ export default function OnboardingScreen() {
         </View>
 
         {isLast ? (
-          <Button label="Start mijn eerste zaak" onPress={startFirstCase} icon={ArrowRight} />
+          <Button label="Aan de slag" onPress={finish} icon={ArrowRight} />
         ) : (
           <Button label="Volgende" onPress={goNext} />
         )}
 
-        <Pressable onPress={isLast ? useExistingAccount : startFirstCase} hitSlop={8}>
-          <Text style={styles.skipText}>{isLast ? 'Ik heb al een account' : 'Sla over'}</Text>
+        <Pressable onPress={finish} hitSlop={8} style={isLast && styles.hidden} disabled={isLast}>
+          <Text style={styles.skipText}>Sla over</Text>
         </Pressable>
       </View>
     </View>
@@ -104,6 +99,9 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
+  hidden: {
+    opacity: 0,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.background,

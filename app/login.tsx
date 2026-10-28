@@ -1,102 +1,49 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { z } from 'zod';
 
 import { Button } from '@/components/ui';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { colors, spacing, typography } from '@/constants/theme';
 import { useAuthStore } from '@/store/authStore';
-
-const loginSchema = z.object({
-  email: z.string().min(1, 'E-mailadres is verplicht').email('Vul een geldig e-mailadres in'),
-  password: z.string().min(6, 'Wachtwoord moet minimaal 6 tekens zijn'),
-});
-
-type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const login = useAuthStore((state) => state.login);
+  const signInWithGoogle = useAuthStore((state) => state.signInWithGoogle);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const {
-    control,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<LoginForm>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
-  });
-
-  function onSubmit({ email }: LoginForm) {
+  async function handleGoogle() {
+    if (submitting) return;
     setSubmitting(true);
-    login(email.trim().toLowerCase());
+    setError(null);
+    const result = await signInWithGoogle();
     setSubmitting(false);
-    router.replace('/(tabs)');
+    if (result.ok) {
+      router.replace('/(tabs)');
+    } else if (result.message) {
+      setError(result.message);
+    }
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={{ paddingTop: insets.top + spacing.xxl, paddingHorizontal: spacing.xl, flex: 1 }}>
-        <Text style={styles.title}>Welkom terug</Text>
-        <Text style={styles.subtitle}>Log in om verder te gaan met je zaken.</Text>
-
-        <View style={styles.form}>
-          <View style={styles.field}>
-            <Text style={styles.label}>E-mailadres</Text>
-            <Controller
-              control={control}
-              name="email"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <TextInput
-                  style={styles.input}
-                  placeholder="naam@voorbeeld.nl"
-                  placeholderTextColor={colors.textTertiary}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  onBlur={onBlur}
-                  onChangeText={onChange}
-                  value={value}
-                />
-              )}
-            />
-            {errors.email ? <Text style={styles.error}>{errors.email.message}</Text> : null}
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Wachtwoord</Text>
-            <Controller
-              control={control}
-              name="password"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <TextInput
-                  style={styles.input}
-                  placeholder="••••••••"
-                  placeholderTextColor={colors.textTertiary}
-                  secureTextEntry
-                  onBlur={onBlur}
-                  onChangeText={onChange}
-                  value={value}
-                />
-              )}
-            />
-            {errors.password ? <Text style={styles.error}>{errors.password.message}</Text> : null}
-          </View>
-        </View>
-
-        <View style={styles.footer}>
-          <Button label="Inloggen" onPress={handleSubmit(onSubmit)} loading={submitting} />
-          <Text style={styles.hint}>Online accounts zijn nog niet actief: je gegevens blijven op dit apparaat.</Text>
-        </View>
+    <View style={[styles.container, { paddingTop: insets.top + spacing.xxl, paddingBottom: insets.bottom + spacing.xl }]}>
+      <View style={styles.content}>
+        <Text style={styles.title}>Welkom bij FixJeZaak</Text>
+        <Text style={styles.subtitle}>
+          Log in met je Google-account. Heb je nog geen account bij FixJeZaak, dan maken we er meteen een voor je aan.
+        </Text>
       </View>
-    </KeyboardAvoidingView>
+
+      <View style={styles.footer}>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <Button label="Doorgaan met Google" onPress={handleGoogle} loading={submitting} />
+        <Text style={styles.hint}>
+          We gebruiken alleen je naam en e-mailadres. Je zaken worden gekoppeld aan je account, zodat niemand anders ze kan inzien.
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -104,6 +51,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+    paddingHorizontal: spacing.xl,
+  },
+  content: {
+    flex: 1,
   },
   title: {
     ...typography.h1,
@@ -112,36 +63,15 @@ const styles = StyleSheet.create({
   subtitle: {
     ...typography.body,
     color: colors.textSecondary,
-    marginTop: spacing.xxs,
+    marginTop: spacing.xs,
   },
-  form: {
-    marginTop: spacing.xxl,
-    gap: spacing.lg,
-  },
-  field: {
-    gap: spacing.xs,
-  },
-  label: {
-    ...typography.smallMedium,
-    color: colors.textPrimary,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 13,
-    ...typography.body,
-    color: colors.textPrimary,
+  footer: {
+    gap: spacing.sm,
   },
   error: {
     ...typography.small,
     color: colors.danger,
-  },
-  footer: {
-    marginTop: spacing.xxl,
-    gap: spacing.sm,
+    textAlign: 'center',
   },
   hint: {
     ...typography.small,

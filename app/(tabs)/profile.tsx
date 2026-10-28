@@ -139,8 +139,7 @@ export default function ProfileScreen() {
         onCancel={() => setConfirmLogout(false)}
         onConfirm={() => {
           setConfirmLogout(false);
-          logout();
-          router.replace('/onboarding');
+          void logout().then(() => router.replace('/login'));
         }}
       />
     </View>

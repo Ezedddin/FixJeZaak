@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import supertest from 'supertest';
-import { claudeJsonResponse, createTestCase } from './helpers.js';
+import type supertest from 'supertest';
+import { claudeJsonResponse, createTestCase, signedInAgent } from './helpers.js';
 
 vi.mock('../src/agent/claudeClient.js', async (importOriginal) => {
   // Same pattern as api.test.ts: callClaudeJSON is reimplemented against the
@@ -25,6 +25,7 @@ vi.mock('../src/agent/claudeClient.js', async (importOriginal) => {
 
 const { anthropic } = await import('../src/agent/claudeClient.js');
 const { app } = await import('../src/app.js');
+const api = await signedInAgent(app);
 const { db } = await import('../src/db.js');
 const { env } = await import('../src/env.js');
 const { notifyJuristOfBooking } = await import('../src/notify.js');
@@ -48,13 +49,13 @@ describe('POST /cases/:id/evidence', () => {
     });
     createMock.mockResolvedValueOnce(claudeJsonResponse({ readable: true, summary: 'Foto van een gebarsten laptopscherm.' }));
 
-    const upload = await attach(supertest(app).post(`/cases/${kase.id}/evidence`));
+    const upload = await attach(api.post(`/cases/${kase.id}/evidence`));
     expect(upload.status).toBe(201);
     const stored = await db.document.findUniqueOrThrow({ where: { id: upload.body.documentId } });
     expect(stored.kind).toBe('evidence');
 
     createMock.mockResolvedValueOnce(claudeJsonResponse({ paragraphs: ['Geachte heer/mevrouw,'] }));
-    await supertest(app).post(`/cases/${kase.id}/letter`);
+    await api.post(`/cases/${kase.id}/letter`);
     const prompt = createMock.mock.calls[1][0] as { messages: Array<{ content: string }> };
     expect(prompt.messages[0].content).toContain('Foto van een gebarsten laptopscherm.');
   });
@@ -63,7 +64,7 @@ describe('POST /cases/:id/evidence', () => {
     const kase = await createTestCase({ caseType: 'aankopen' });
     createMock.mockResolvedValueOnce(claudeJsonResponse({ readable: false, summary: '' }));
 
-    const res = await attach(supertest(app).post(`/cases/${kase.id}/evidence`));
+    const res = await attach(api.post(`/cases/${kase.id}/evidence`));
     expect(res.body).toEqual({ readable: false });
     expect(await db.document.count({ where: { caseId: kase.id } })).toBe(0);
   });
@@ -82,7 +83,7 @@ describe('POST /cases/:id/response', () => {
       }),
     );
 
-    const res = await attach(supertest(app).post(`/cases/${kase.id}/response`));
+    const res = await attach(api.post(`/cases/${kase.id}/response`));
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ outcome: 'afgewezen', reasons: ['Bezwaar te laat ingediend'] });
@@ -95,7 +96,7 @@ describe('POST /cases/:id/response', () => {
     createMock.mockResolvedValueOnce(
       claudeJsonResponse({ readable: true, outcome: 'gewonnen!', summary: 'x', reasons: [], nextSteps: [] }),
     );
-    const res = await attach(supertest(app).post(`/cases/${kase.id}/response`));
+    const res = await attach(api.post(`/cases/${kase.id}/response`));
     expect(res.status).toBeGreaterThanOrEqual(500);
   });
 });

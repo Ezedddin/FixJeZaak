@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import supertest from 'supertest';
-import { claudeJsonResponse, createTestCase } from './helpers.js';
+import { claudeJsonResponse, createTestCase, signedInAgent } from './helpers.js';
 
 vi.mock('../src/agent/claudeClient.js', async (importOriginal) => {
   // `callClaudeJSON`'s real body closes over its OWN module's `anthropic`
@@ -28,6 +27,7 @@ vi.mock('../src/agent/claudeClient.js', async (importOriginal) => {
 
 const { anthropic } = await import('../src/agent/claudeClient.js');
 const { app } = await import('../src/app.js');
+const api = await signedInAgent(app);
 const { generateDocumentTool } = await import('../src/agent/tools/generateDocument.js');
 const { TOOLS } = await import('../src/agent/tools/index.js');
 
@@ -39,18 +39,18 @@ beforeEach(() => {
 
 describe('scenario 7: case, document and fact persistence across requests', () => {
   it('creates a case via POST /cases and reads it back unchanged via GET', async () => {
-    const created = await supertest(app).post('/cases').send({ userId: 'u1', caseType: 'boete' });
+    const created = await api.post('/cases').send({ caseType: 'boete' });
     expect(created.status).toBe(201);
     expect(created.body.id).toBeTruthy();
 
-    const fetched = await supertest(app).get(`/cases/${created.body.id}`);
+    const fetched = await api.get(`/cases/${created.body.id}`);
     expect(fetched.status).toBe(200);
     expect(fetched.body.id).toBe(created.body.id);
     expect(fetched.body.status).toBe('collecting_info');
   });
 
   it('persists extracted facts from a document upload so a later GET reflects them', async () => {
-    const created = await supertest(app).post('/cases').send({ userId: 'u1', caseType: 'boete' });
+    const created = await api.post('/cases').send({ caseType: 'boete' });
     const caseId = created.body.id as string;
 
     createMock
@@ -67,28 +67,28 @@ describe('scenario 7: case, document and fact persistence across requests', () =
         }),
       );
 
-    const upload = await supertest(app)
+    const upload = await api
       .post(`/cases/${caseId}/documents`)
       .attach('file', Buffer.from('fake image bytes'), { filename: 'boete.jpg', contentType: 'image/jpeg' });
 
     expect(upload.status).toBe(201);
     expect(upload.body.case.facts.fine_amount.value).toBe(240);
 
-    const refetched = await supertest(app).get(`/cases/${caseId}`);
+    const refetched = await api.get(`/cases/${caseId}`);
     expect(refetched.body.facts.fine_amount.value).toBe(240);
     expect(refetched.body.documents).toHaveLength(1);
   });
 
   it('rejects an upload with an unsupported file type before it touches storage', async () => {
-    const created = await supertest(app).post('/cases').send({ userId: 'u1', caseType: 'boete' });
-    const response = await supertest(app)
+    const created = await api.post('/cases').send({ caseType: 'boete' });
+    const response = await api
       .post(`/cases/${created.body.id}/documents`)
       .attach('file', Buffer.from('#!/bin/sh\necho hi'), { filename: 'script.sh', contentType: 'application/x-sh' });
     expect(response.status).toBeGreaterThanOrEqual(400);
   });
 
   it('validates the request body and never reaches the database on bad input', async () => {
-    const response = await supertest(app).post('/cases').send({ caseType: 'boete' }); // missing userId
+    const response = await api.post('/cases').send({ caseType: '' }); // empty case type
     expect(response.status).toBe(400);
     expect(response.body.error).toBe('invalid_request');
   });
@@ -115,14 +115,14 @@ describe('scenario 10: nothing can be approved except through the explicit human
       { caseId: kase.id },
     )) as { actionId: string };
 
-    const beforeApproval = await supertest(app).get(`/cases/${kase.id}/actions/${generated.actionId}`);
+    const beforeApproval = await api.get(`/cases/${kase.id}/actions/${generated.actionId}`);
     expect(beforeApproval.body.status).toBe('pending_approval');
 
-    const approved = await supertest(app).post(`/cases/${kase.id}/actions/${generated.actionId}/approve`);
+    const approved = await api.post(`/cases/${kase.id}/actions/${generated.actionId}/approve`);
     expect(approved.status).toBe(200);
     expect(approved.body.action.status).toBe('approved');
 
-    const caseAfter = await supertest(app).get(`/cases/${kase.id}`);
+    const caseAfter = await api.get(`/cases/${kase.id}`);
     expect(caseAfter.body.status).toBe('approved');
   });
 
@@ -141,10 +141,10 @@ describe('scenario 10: nothing can be approved except through the explicit human
       { caseId: kase.id },
     )) as { actionId: string };
 
-    const first = await supertest(app).post(`/cases/${kase.id}/actions/${generated.actionId}/approve`);
+    const first = await api.post(`/cases/${kase.id}/actions/${generated.actionId}/approve`);
     expect(first.status).toBe(200);
 
-    const second = await supertest(app).post(`/cases/${kase.id}/actions/${generated.actionId}/approve`);
+    const second = await api.post(`/cases/${kase.id}/actions/${generated.actionId}/approve`);
     expect(second.status).toBe(409);
   });
 
@@ -164,7 +164,7 @@ describe('scenario 10: nothing can be approved except through the explicit human
       { caseId: kaseB.id },
     )) as { actionId: string };
 
-    const response = await supertest(app).post(`/cases/${kaseA.id}/actions/${generated.actionId}/approve`);
+    const response = await api.post(`/cases/${kaseA.id}/actions/${generated.actionId}/approve`);
     expect(response.status).toBe(404);
   });
 });

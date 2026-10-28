@@ -18,7 +18,8 @@ function buildContent(user: User | null): Record<string, { title: string; body: 
   beveiliging: {
     title: 'Beveiliging',
     body: [
-      'Online accounts zijn nog niet actief. Je zaken en documenten worden op dit apparaat bewaard; documenten die je laat analyseren worden naar de FixJeZaak-server gestuurd.',
+      'Je logt in met je Google-account; FixJeZaak ziet of bewaart je Google-wachtwoord nooit.',
+      'Je zaken op de FixJeZaak-server zijn gekoppeld aan je account en alleen voor jou zichtbaar. Je inlogsessie staat versleuteld op dit apparaat.',
     ],
   },
   helpcentrum: {

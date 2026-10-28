@@ -13,6 +13,32 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// An account, created on the first Google sign-in. `googleSub` is Google's
+// stable account id; e-mail and name are refreshed on every sign-in.
+model User {
+  id        String   @id @default(cuid())
+  googleSub String   @unique
+  email     String
+  name      String
+  picture   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions Session[]
+}
+
+// A signed-in device. Only a SHA-256 hash of the bearer token is stored, so a
+// leaked database does not hand out working sessions.
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 // A Case is the persisted unit of work: one user problem, tracked from
 // intake through to a (human-approved) generated action. Conversation,
 // documents, and actions all hang off a Case so a user can return to it.

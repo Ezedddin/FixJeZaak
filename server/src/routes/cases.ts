@@ -1,19 +1,22 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
+import { requireOwnCase } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 
 export const casesRouter = Router();
 
+casesRouter.param('id', requireOwnCase);
+
+// The owner always comes from the session, never from the request body.
 const createCaseSchema = z.object({
-  userId: z.string().min(1),
   caseType: z.string().min(1).default('boete'),
 });
 
 casesRouter.post('/', validateBody(createCaseSchema), async (req, res, next) => {
   try {
-    const { userId, caseType } = req.body as z.infer<typeof createCaseSchema>;
-    const kase = await db.case.create({ data: { userId, caseType } });
+    const { caseType } = req.body as z.infer<typeof createCaseSchema>;
+    const kase = await db.case.create({ data: { userId: req.userId!, caseType } });
     res.status(201).json(kase);
   } catch (error) {
     next(error);
@@ -22,9 +25,8 @@ casesRouter.post('/', validateBody(createCaseSchema), async (req, res, next) => 
 
 casesRouter.get('/', async (req, res, next) => {
   try {
-    const userId = typeof req.query.userId === 'string' ? req.query.userId : undefined;
     const cases = await db.case.findMany({
-      where: userId ? { userId } : undefined,
+      where: { userId: req.userId },
       orderBy: { updatedAt: 'desc' },
     });
     res.json(cases);

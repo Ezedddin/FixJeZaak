@@ -11,6 +11,7 @@ export default function SplashScreen() {
   const router = useRouter();
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const hasCompletedOnboarding = useAuthStore((state) => state.hasCompletedOnboarding);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const opacity = useRef(new Animated.Value(0)).current;
   const mountedAt = useRef(Date.now());
 
@@ -23,10 +24,11 @@ export default function SplashScreen() {
     const elapsed = Date.now() - mountedAt.current;
     const remaining = Math.max(0, MIN_SPLASH_MS - elapsed);
     const timer = setTimeout(() => {
-      router.replace(hasCompletedOnboarding ? '/(tabs)' : '/onboarding');
+      if (!hasCompletedOnboarding) router.replace('/onboarding');
+      else router.replace(isAuthenticated ? '/(tabs)' : '/login');
     }, remaining);
     return () => clearTimeout(timer);
-  }, [hasHydrated, hasCompletedOnboarding, router]);
+  }, [hasHydrated, hasCompletedOnboarding, isAuthenticated, router]);
 
   return (
     <View style={styles.container}>

@@ -2,8 +2,25 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
+import type { Express } from 'express';
+import supertest from 'supertest';
+import { createSession } from '../src/auth/sessions.js';
 import { db } from '../src/db.js';
 import type { CaseFacts } from '../src/types.js';
+
+/** Creates (or reuses) a user with this id and returns a supertest agent that
+ * sends a valid session token on every request. `test-user` owns the cases
+ * `createTestCase` makes. The app is passed in because test files import it
+ * only after mocking the Claude client. */
+export async function signedInAgent(app: Express, userId = 'test-user') {
+  await db.user.upsert({
+    where: { id: userId },
+    create: { id: userId, googleSub: `google-${userId}`, email: `${userId}@voorbeeld.nl`, name: userId },
+    update: {},
+  });
+  const token = await createSession(userId);
+  return supertest.agent(app).set('Authorization', `Bearer ${token}`);
+}
 
 export async function createTestCase(overrides: { caseType?: string; facts?: CaseFacts } = {}) {
   return db.case.create({

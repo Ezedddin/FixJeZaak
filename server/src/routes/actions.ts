@@ -1,10 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
+import { requireOwnCase } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { toJson } from '../utils/json.js';
 
 export const actionsRouter = Router();
+
+actionsRouter.param('caseId', requireOwnCase);
 
 /**
  * The ONLY way an Action can move to "approved". This is a plain REST

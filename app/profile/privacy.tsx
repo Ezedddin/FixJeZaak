@@ -9,10 +9,11 @@ import { useAuthStore } from '@/store/authStore';
 
 export default function PrivacyScreen() {
   const router = useRouter();
-  const logout = useAuthStore((state) => state.logout);
+  const deleteAccount = useAuthStore((state) => state.deleteAccount);
   const [aiProcessing, setAiProcessing] = useState(true);
   const [marketing, setMarketing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   return (
     <View style={styles.container}>
@@ -80,6 +81,7 @@ export default function PrivacyScreen() {
           <Trash2 size={18} color={colors.danger} strokeWidth={2} />
           <Text style={[styles.actionLabel, styles.dangerLabel]}>Account verwijderen</Text>
         </Card>
+        {deleteError ? <Text style={styles.errorText}>{deleteError}</Text> : null}
       </ScrollView>
 
       <ConfirmationModal
@@ -89,10 +91,12 @@ export default function PrivacyScreen() {
         confirmLabel="Definitief verwijderen"
         destructive
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
           setConfirmDelete(false);
-          logout();
-          router.replace('/onboarding');
+          setDeleteError(null);
+          const result = await deleteAccount();
+          if (result.ok) router.replace('/login');
+          else setDeleteError(result.message ?? null);
         }}
       />
     </View>
@@ -138,6 +142,10 @@ const styles = StyleSheet.create({
     borderColor: colors.dangerBorder,
   },
   dangerLabel: {
+    color: colors.danger,
+  },
+  errorText: {
+    ...typography.small,
     color: colors.danger,
   },
   toggleRow: {

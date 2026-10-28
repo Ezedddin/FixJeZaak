@@ -10,9 +10,11 @@
     "newArchEnabled": true,
     "backgroundColor": "#F7F5F2",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "nl.fixjezaak.app"
     },
     "android": {
+      "package": "nl.fixjezaak.app",
       "adaptiveIcon": {
         "backgroundColor": "#F7F5F2",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -36,7 +38,8 @@
           "cameraPermission": "FixJeZaak heeft toegang tot je camera nodig om documenten en bewijs te fotograferen."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

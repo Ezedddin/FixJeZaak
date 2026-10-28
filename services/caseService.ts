@@ -1,4 +1,3 @@
-import { useAuthStore } from '@/store/authStore';
 import type {
   Analysis,
   CaseCategory,
@@ -47,8 +46,7 @@ function createCase(input: CreateCaseInput): LegalCase {
 async function linkBackendCase(legalCase: LegalCase): Promise<string | undefined> {
   if (!backendClient.isConfigured) return undefined;
   try {
-    const userId = useAuthStore.getState().user?.id ?? 'demo-user';
-    const backendCase = await backendClient.createCase(userId, legalCase.category);
+    const backendCase = await backendClient.createCase(legalCase.category);
     return backendCase.id;
   } catch {
     return undefined;

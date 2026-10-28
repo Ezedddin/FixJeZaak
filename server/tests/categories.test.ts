@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import supertest from 'supertest';
-import { claudeJsonResponse, createTestCase, createTestDocument } from './helpers.js';
+import { claudeJsonResponse, createTestCase, createTestDocument, signedInAgent } from './helpers.js';
 
 vi.mock('../src/agent/claudeClient.js', async (importOriginal) => {
   // Same pattern as api.test.ts: callClaudeJSON is reimplemented against the
@@ -25,6 +24,7 @@ vi.mock('../src/agent/claudeClient.js', async (importOriginal) => {
 
 const { anthropic } = await import('../src/agent/claudeClient.js');
 const { app } = await import('../src/app.js');
+const api = await signedInAgent(app);
 const { db } = await import('../src/db.js');
 const { runRules } = await import('../src/rules/engine.js');
 const { maxCollectionCosts } = await import('../src/rules/generic.js');
@@ -110,14 +110,14 @@ describe('extraction follows the case type', () => {
 
 describe('GET /case-types/:id', () => {
   it('describes the fields and letter for a category', async () => {
-    const res = await supertest(app).get('/case-types/wonen');
+    const res = await api.get('/case-types/wonen');
     expect(res.status).toBe(200);
     expect(res.body.letterTitle).toBe('Brief aan verhuurder');
     expect(res.body.fields.map((f: { key: string }) => f.key)).toContain('landlord');
   });
 
   it('returns 404 for an unknown category', async () => {
-    const res = await supertest(app).get('/case-types/ruimtevaart');
+    const res = await api.get('/case-types/ruimtevaart');
     expect(res.status).toBe(404);
   });
 });
@@ -130,7 +130,7 @@ describe('POST /cases/:id/letter for a non-fine category', () => {
     });
     createMock.mockResolvedValueOnce(claudeJsonResponse({ paragraphs: ['Geachte heer/mevrouw,', 'Met vriendelijke groet,'] }));
 
-    const res = await supertest(app).post(`/cases/${kase.id}/letter`);
+    const res = await api.post(`/cases/${kase.id}/letter`);
 
     expect(res.body).toMatchObject({ generated: true, title: 'Brief aan werkgever', recipient: 'Bakkerij de Korst' });
     const action = await db.action.findUniqueOrThrow({ where: { id: res.body.actionId } });

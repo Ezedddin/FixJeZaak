@@ -5,9 +5,12 @@ import { confirmFacts } from '../agent/facts.js';
 import { generateDocumentTool } from '../agent/tools/generateDocument.js';
 import { db } from '../db.js';
 import { env } from '../env.js';
+import { requireOwnCase } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 
 export const assessmentRouter = Router();
+
+assessmentRouter.param('id', requireOwnCase);
 
 const confirmFactsSchema = z.object({
   facts: z.record(z.string().min(1).max(64), z.union([z.string().max(500), z.number()])),

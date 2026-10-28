@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import supertest from 'supertest';
-import { claudeJsonResponse, claudeTextResponse } from './helpers.js';
+import { claudeJsonResponse, claudeTextResponse, signedInAgent } from './helpers.js';
 
 vi.mock('../src/agent/claudeClient.js', async (importOriginal) => {
   // Same pattern as api.test.ts: callClaudeJSON is reimplemented against the
@@ -28,6 +28,7 @@ const { anthropic } = await import('../src/agent/claudeClient.js');
 const { env } = await import('../src/env.js');
 env.adminToken = 'test-admin-token';
 const { app } = await import('../src/app.js');
+const api = await signedInAgent(app);
 
 const createMock = anthropic.messages.create as unknown as ReturnType<typeof vi.fn>;
 
@@ -36,7 +37,6 @@ beforeEach(() => {
 });
 
 const VALID_BOOKING = {
-  userId: 'user_1',
   professionalId: 'jurist_hasan',
   option: '30min',
   name: 'Test Gebruiker',
@@ -46,26 +46,26 @@ const VALID_BOOKING = {
 
 describe('juristen and bookings', () => {
   it('lists Hasan and Ezeddin as the available juristen', async () => {
-    const res = await supertest(app).get('/professionals');
+    const res = await api.get('/professionals');
     expect(res.status).toBe(200);
     expect(res.body.map((p: { name: string }) => p.name)).toEqual(['Hasan', 'Ezeddin']);
   });
 
   it('stores a booking request for a known jurist', async () => {
-    const res = await supertest(app).post('/bookings').send(VALID_BOOKING);
+    const res = await api.post('/bookings').send(VALID_BOOKING);
     expect(res.status).toBe(201);
     expect(res.body.status).toBe('requested');
   });
 
   it('rejects a booking for an unknown jurist or with an invalid email', async () => {
-    const unknown = await supertest(app).post('/bookings').send({ ...VALID_BOOKING, professionalId: 'jurist_x' });
+    const unknown = await api.post('/bookings').send({ ...VALID_BOOKING, professionalId: 'jurist_x' });
     expect(unknown.status).toBe(400);
-    const badEmail = await supertest(app).post('/bookings').send({ ...VALID_BOOKING, email: 'geen-email' });
+    const badEmail = await api.post('/bookings').send({ ...VALID_BOOKING, email: 'geen-email' });
     expect(badEmail.status).toBe(400);
   });
 
   it('only lists bookings with the admin token', async () => {
-    await supertest(app).post('/bookings').send(VALID_BOOKING);
+    await api.post('/bookings').send(VALID_BOOKING);
 
     const anonymous = await supertest(app).get('/bookings');
     expect(anonymous.status).toBe(401);
@@ -86,7 +86,7 @@ describe('POST /tools/contract-analysis', () => {
         clauses: [{ title: 'Opzegtermijn', risk: 'gemiddeld', explanation: 'Twee maanden.', suggestion: null }],
       }),
     );
-    const res = await supertest(app)
+    const res = await api
       .post('/tools/contract-analysis')
       .attach('file', Buffer.from('%PDF-fake'), { filename: 'contract.pdf', contentType: 'application/pdf' });
 
@@ -96,7 +96,7 @@ describe('POST /tools/contract-analysis', () => {
 
   it('passes through "not readable" so the app can ask for a clearer photo', async () => {
     createMock.mockResolvedValueOnce(claudeJsonResponse({ readable: false, reason: 'Wazige foto' }));
-    const res = await supertest(app)
+    const res = await api
       .post('/tools/contract-analysis')
       .attach('file', Buffer.from('fake'), { filename: 'contract.jpg', contentType: 'image/jpeg' });
 
@@ -107,7 +107,7 @@ describe('POST /tools/contract-analysis', () => {
     createMock.mockResolvedValueOnce(
       claudeJsonResponse({ readable: true, summary: 'x', clauses: [{ title: 'a', risk: 'extreem', explanation: 'b' }] }),
     );
-    const res = await supertest(app)
+    const res = await api
       .post('/tools/contract-analysis')
       .attach('file', Buffer.from('fake'), { filename: 'contract.jpg', contentType: 'image/jpeg' });
 
@@ -120,7 +120,7 @@ describe('POST /tools/roleplay', () => {
 
   it('asks for an opening line when there is no transcript yet', async () => {
     createMock.mockResolvedValueOnce(claudeTextResponse('Fijn dat je er bent.'));
-    const res = await supertest(app).post('/tools/roleplay').send({ ...scenario, messages: [] });
+    const res = await api.post('/tools/roleplay').send({ ...scenario, messages: [] });
 
     expect(res.body.reply).toBe('Fijn dat je er bent.');
     const sent = createMock.mock.calls[0][0] as { messages: Array<{ role: string }>; system: string };
@@ -129,7 +129,7 @@ describe('POST /tools/roleplay', () => {
   });
 
   it('rejects a transcript that ends with the counterparty', async () => {
-    const res = await supertest(app)
+    const res = await api
       .post('/tools/roleplay')
       .send({ ...scenario, messages: [{ role: 'assistant', content: 'Hallo.' }] });
     expect(res.status).toBe(400);
@@ -140,7 +140,7 @@ describe('POST /tools/roleplay', () => {
 describe('POST /tools/contract-draft', () => {
   it('returns the drafted paragraphs', async () => {
     createMock.mockResolvedValueOnce(claudeJsonResponse({ title: 'NDA', paragraphs: ['Artikel 1', 'Artikel 2'] }));
-    const res = await supertest(app).post('/tools/contract-draft').send({
+    const res = await api.post('/tools/contract-draft').send({
       contractType: 'nda',
       ownName: 'A',
       counterparty: 'B',

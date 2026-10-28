@@ -11,6 +11,13 @@ export const env = {
   port: Number(process.env.PORT) || 4000,
   corsOrigin: process.env.CORS_ORIGIN || '*',
   adminToken: process.env.ADMIN_TOKEN ?? '',
+  // Google sign-in: the OAuth client id(s) whose ID tokens the server
+  // accepts — the WEB client id the app passes to GoogleSignin.configure.
+  // Comma-separated, so a dev and a prod client can both be allowed.
+  googleClientIds: (process.env.GOOGLE_CLIENT_IDS ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean),
   // E-mail via Resend (https://resend.com). Booking e-mails are skipped until
   // RESEND_API_KEY and EMAIL_FROM are set.
   resendApiKey: process.env.RESEND_API_KEY ?? '',

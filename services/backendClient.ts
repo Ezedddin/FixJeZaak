@@ -8,6 +8,8 @@
  * and tell the user, never substitute made-up data.
  */
 
+import * as FileSystem from 'expo-file-system/legacy';
+
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
 export const isBackendConfigured = Boolean(BACKEND_URL);
@@ -61,33 +63,74 @@ export interface BackendCase {
 
 class BackendUnavailableError extends Error {}
 
+export class SessionExpiredError extends Error {}
+
+// The session token is set by the auth store (which owns secure storage); this
+// module only attaches it. A 401 means the session is gone server-side, so the
+// store is told to sign the user out.
+let authToken: string | null = null;
+let onUnauthorized: (() => void) | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+}
+
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!BACKEND_URL) throw new BackendUnavailableError('EXPO_PUBLIC_BACKEND_URL ontbreekt.');
 
+  const headers: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
+  if (init?.body && !(init.body instanceof FormData)) headers['content-type'] = 'application/json';
+  if (authToken) headers.authorization = `Bearer ${authToken}`;
+
   let response: Response;
   try {
-    response = await fetch(`${BACKEND_URL}${path}`, {
-      ...init,
-      headers:
-        init?.body && !(init.body instanceof FormData)
-          ? { 'content-type': 'application/json', ...init.headers }
-          : init?.headers,
-    });
+    response = await fetch(`${BACKEND_URL}${path}`, { ...init, headers });
   } catch (error) {
     throw new BackendUnavailableError(`Backend niet bereikbaar: ${(error as Error).message}`);
   }
 
+  if (response.status === 401 && authToken) {
+    onUnauthorized?.();
+    throw new SessionExpiredError('Je sessie is verlopen. Log opnieuw in.');
+  }
   if (!response.ok) {
     const text = await response.text().catch(() => '');
     throw new Error(`Backend-fout (${response.status}): ${text.slice(0, 300)}`);
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
-async function createCase(userId: string, caseType: BackendCaseType): Promise<BackendCase> {
+export interface BackendUser {
+  id: string;
+  email: string;
+  name: string;
+  picture: string | null;
+  createdAt: string;
+}
+
+/** Exchanges a Google ID token for a FixJeZaak session. */
+async function signInWithGoogle(idToken: string): Promise<{ token: string; user: BackendUser }> {
+  return request('/auth/google', { method: 'POST', body: JSON.stringify({ idToken }) });
+}
+
+async function logout(): Promise<void> {
+  await request('/auth/logout', { method: 'POST' });
+}
+
+/** Permanently deletes the account and everything stored for it on the server. */
+async function deleteAccount(): Promise<void> {
+  await request('/auth/me', { method: 'DELETE' });
+}
+
+async function createCase(caseType: BackendCaseType): Promise<BackendCase> {
   const result = await request<{ case: BackendCase } | BackendCase>('/cases', {
     method: 'POST',
-    body: JSON.stringify({ userId, caseType }),
+    body: JSON.stringify({ caseType }),
   });
   return 'case' in result ? result.case : result;
 }
@@ -130,13 +173,21 @@ interface UploadDocumentResult {
   warning?: string;
 }
 
-/** Converts a base64 payload (already read from disk by the caller) into a
- * Blob so it can go into multipart FormData — RN's fetch supports data URIs
- * for this without any native module. */
-async function uploadDocument(caseId: string, file: UploadableFile): Promise<UploadDocumentResult> {
-  const blob = await (await fetch(`data:${file.mimeType};base64,${file.base64}`)).blob();
+/** Wraps a base64 payload (already read from disk by the caller) in multipart
+ * FormData. RN only sends a part's content type when it is appended as a
+ * { uri, name, type } object (an appended Blob arrives without its MIME type),
+ * and iOS only streams such a part from a file:// URI, not a data: URI — so
+ * the payload is written to the cache first. */
+async function fileForm(file: UploadableFile): Promise<FormData> {
+  const uri = `${FileSystem.cacheDirectory}upload-${Date.now()}-${file.filename.replace(/[^\w.-]/g, '_')}`;
+  await FileSystem.writeAsStringAsync(uri, file.base64, { encoding: FileSystem.EncodingType.Base64 });
   const form = new FormData();
-  form.append('file', blob, file.filename);
+  form.append('file', { uri, name: file.filename, type: file.mimeType } as unknown as Blob);
+  return form;
+}
+
+async function uploadDocument(caseId: string, file: UploadableFile): Promise<UploadDocumentResult> {
+  const form = await fileForm(file);
   return request<UploadDocumentResult>(`/cases/${caseId}/documents`, {
     method: 'POST',
     body: form,
@@ -218,7 +269,6 @@ async function listProfessionals(): Promise<BackendProfessional[]> {
 }
 
 export interface BookingRequest {
-  userId: string;
   professionalId: string;
   option: '15min' | '30min' | 'volledige_review';
   name: string;
@@ -245,9 +295,7 @@ export type BackendContractAnalysis =
     };
 
 async function analyzeContract(file: UploadableFile): Promise<BackendContractAnalysis> {
-  const blob = await (await fetch(`data:${file.mimeType};base64,${file.base64}`)).blob();
-  const form = new FormData();
-  form.append('file', blob, file.filename);
+  const form = await fileForm(file);
   return request('/tools/contract-analysis', { method: 'POST', body: form });
 }
 
@@ -290,9 +338,7 @@ export interface ResponseAnalysis {
 }
 
 async function uploadCaseFile<T>(caseId: string, path: 'evidence' | 'response', file: UploadableFile): Promise<T> {
-  const blob = await (await fetch(`data:${file.mimeType};base64,${file.base64}`)).blob();
-  const form = new FormData();
-  form.append('file', blob, file.filename);
+  const form = await fileForm(file);
   return request<T>(`/cases/${caseId}/${path}`, { method: 'POST', body: form });
 }
 
@@ -327,6 +373,9 @@ async function rejectAction(caseId: string, actionId: string): Promise<{ action:
 
 export const backendClient = {
   isConfigured: isBackendConfigured,
+  signInWithGoogle,
+  logout,
+  deleteAccount,
   createCase,
   getCase,
   sendMessage,

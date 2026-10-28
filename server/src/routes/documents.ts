@@ -9,6 +9,7 @@ import { extractCaseInformationTool } from '../agent/tools/extractCaseInformatio
 import { summarizeExtraction } from '../agent/summarize.js';
 import { caseTypeConfig } from '../caseTypes/index.js';
 import { db } from '../db.js';
+import { requireOwnCase } from '../middleware/auth.js';
 import { env } from '../env.js';
 import { ensureUploadDir, UPLOAD_DIR } from '../storage/fileStorage.js';
 import { knowledgeFor } from '../knowledge/index.js';
@@ -16,6 +17,8 @@ import type { CaseFacts } from '../types.js';
 import { toJson } from '../utils/json.js';
 
 export const documentsRouter = Router();
+
+documentsRouter.param('id', requireOwnCase);
 
 await ensureUploadDir();
 

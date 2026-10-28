@@ -3,9 +3,12 @@ import { z } from 'zod';
 import { env } from '../env.js';
 import { runAgentTurn } from '../agent/orchestrator.js';
 import { db } from '../db.js';
+import { requireOwnCase } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 
 export const chatRouter = Router();
+
+chatRouter.param('id', requireOwnCase);
 
 const sendMessageSchema = z.object({ message: z.string().min(1).max(4000) });
 

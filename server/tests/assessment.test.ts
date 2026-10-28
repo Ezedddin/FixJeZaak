@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import supertest from 'supertest';
-import { claudeJsonResponse, createTestCase } from './helpers.js';
+import { claudeJsonResponse, createTestCase, signedInAgent } from './helpers.js';
 
 vi.mock('../src/agent/claudeClient.js', async (importOriginal) => {
   // Same pattern as api.test.ts: callClaudeJSON is reimplemented against the
@@ -25,6 +24,7 @@ vi.mock('../src/agent/claudeClient.js', async (importOriginal) => {
 
 const { anthropic } = await import('../src/agent/claudeClient.js');
 const { app } = await import('../src/app.js');
+const api = await signedInAgent(app);
 const { db } = await import('../src/db.js');
 
 const createMock = anthropic.messages.create as unknown as ReturnType<typeof vi.fn>;
@@ -44,7 +44,7 @@ describe('POST /cases/:id/facts/confirm', () => {
   it('clears needsConfirmation on unchanged values and keeps their document provenance', async () => {
     const kase = await createTestCase({ facts: MEDIUM_CONFIDENCE_FACTS });
 
-    const res = await supertest(app)
+    const res = await api
       .post(`/cases/${kase.id}/facts/confirm`)
       .send({ facts: { authority: 'CJIB', fine_amount: '240' } });
 
@@ -56,7 +56,7 @@ describe('POST /cases/:id/facts/confirm', () => {
   it('stores edited values as user_provided and parses Dutch amounts into numbers', async () => {
     const kase = await createTestCase({ facts: MEDIUM_CONFIDENCE_FACTS });
 
-    const res = await supertest(app)
+    const res = await api
       .post(`/cases/${kase.id}/facts/confirm`)
       .send({ facts: { fine_amount: '€ 1.078,30' } });
 
@@ -67,7 +67,7 @@ describe('POST /cases/:id/facts/confirm', () => {
     const { reference_number: _withheld, ...rest } = MEDIUM_CONFIDENCE_FACTS;
     const kase = await createTestCase({ facts: rest });
 
-    const res = await supertest(app)
+    const res = await api
       .post(`/cases/${kase.id}/facts/confirm`)
       .send({ facts: { reference_number: 'CJIB-9' } });
 
@@ -80,16 +80,16 @@ describe('POST /cases/:id/letter', () => {
   it('refuses while fields are unconfirmed, and drafts a pending action after confirmation', async () => {
     const kase = await createTestCase({ facts: MEDIUM_CONFIDENCE_FACTS });
 
-    const refused = await supertest(app).post(`/cases/${kase.id}/letter`);
+    const refused = await api.post(`/cases/${kase.id}/letter`);
     expect(refused.body).toMatchObject({ generated: false, reason: 'unconfirmed_fields' });
     expect(createMock).not.toHaveBeenCalled();
 
-    await supertest(app)
+    await api
       .post(`/cases/${kase.id}/facts/confirm`)
       .send({ facts: { authority: 'CJIB', fine_amount: '240' } });
 
     createMock.mockResolvedValueOnce(claudeJsonResponse({ paragraphs: ['Geachte heer/mevrouw,', 'Met vriendelijke groet,'] }));
-    const drafted = await supertest(app).post(`/cases/${kase.id}/letter`);
+    const drafted = await api.post(`/cases/${kase.id}/letter`);
 
     expect(drafted.body.generated).toBe(true);
     const action = await db.action.findUniqueOrThrow({ where: { id: drafted.body.actionId } });
@@ -115,7 +115,7 @@ describe('POST /cases/:id/analysis', () => {
     });
     createMock.mockResolvedValueOnce(claudeJsonResponse(modelAssessment));
 
-    const res = await supertest(app).post(`/cases/${kase.id}/analysis`).send({ hasEvidence: true });
+    const res = await api.post(`/cases/${kase.id}/analysis`).send({ hasEvidence: true });
 
     expect(res.status).toBe(200);
     expect(res.body.strength).toBe('sterk');
@@ -127,7 +127,7 @@ describe('POST /cases/:id/analysis', () => {
     const kase = await createTestCase({ facts: {} });
     createMock.mockResolvedValueOnce(claudeJsonResponse(modelAssessment));
 
-    const res = await supertest(app).post(`/cases/${kase.id}/analysis`).send({ hasEvidence: false });
+    const res = await api.post(`/cases/${kase.id}/analysis`).send({ hasEvidence: false });
 
     expect(res.body.strength).toBe('onvoldoende_informatie');
     expect(res.body.ruleFlags.some((r: { severity: string }) => r.severity === 'error')).toBe(true);
@@ -137,7 +137,7 @@ describe('POST /cases/:id/analysis', () => {
     const kase = await createTestCase({ facts: {} });
     createMock.mockResolvedValueOnce(claudeJsonResponse({ strength: '95% kans' }));
 
-    const res = await supertest(app).post(`/cases/${kase.id}/analysis`).send({ hasEvidence: false });
+    const res = await api.post(`/cases/${kase.id}/analysis`).send({ hasEvidence: false });
 
     expect(res.status).toBeGreaterThanOrEqual(500);
   });
@@ -147,7 +147,7 @@ describe('POST /intake/classify', () => {
   it('returns a validated category and title', async () => {
     createMock.mockResolvedValueOnce(claudeJsonResponse({ category: 'boete', title: 'Flitsboete A2' }));
 
-    const res = await supertest(app).post('/intake/classify').send({ text: 'Ik ben geflitst op de A2' });
+    const res = await api.post('/intake/classify').send({ text: 'Ik ben geflitst op de A2' });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ category: 'boete', title: 'Flitsboete A2' });
@@ -156,7 +156,7 @@ describe('POST /intake/classify', () => {
   it('rejects a category outside the allowed list', async () => {
     createMock.mockResolvedValueOnce(claudeJsonResponse({ category: 'strafrecht', title: 'x' }));
 
-    const res = await supertest(app).post('/intake/classify').send({ text: 'iets' });
+    const res = await api.post('/intake/classify').send({ text: 'iets' });
 
     expect(res.status).toBeGreaterThanOrEqual(500);
   });
@@ -169,7 +169,7 @@ describe('POST /cases/:caseId/actions/:actionId/approve', () => {
       data: { caseId: kase.id, type: 'prepare_objection', status: 'pending_approval', payload: { paragraphs: ['Concept'] } },
     });
 
-    const res = await supertest(app)
+    const res = await api
       .post(`/cases/${kase.id}/actions/${action.id}/approve`)
       .send({ paragraphs: ['Geachte heer/mevrouw,', 'Mijn aangepaste tekst.'] });
 

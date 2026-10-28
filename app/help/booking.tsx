@@ -54,7 +54,6 @@ export default function BookingScreen() {
     setError(null);
     try {
       await backendClient.createBooking({
-        userId: user?.id ?? 'onbekend',
         professionalId,
         option,
         name: name.trim(),
