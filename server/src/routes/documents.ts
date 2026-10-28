@@ -12,7 +12,7 @@ import { db } from '../db.js';
 import { requireOwnCase } from '../middleware/auth.js';
 import { env } from '../env.js';
 import { ensureUploadDir, UPLOAD_DIR } from '../storage/fileStorage.js';
-import { knowledgeFor } from '../knowledge/index.js';
+import { knowledgeFor, knowledgeForPrompt } from '../knowledge/index.js';
 import type { CaseFacts } from '../types.js';
 import { toJson } from '../utils/json.js';
 
@@ -222,7 +222,7 @@ Antwoord als JSON: {"readable": boolean, "outcome": "toegewezen"|"deels_toegewez
           {
             type: 'text',
             text: `Gegevens van de zaak:\n${Object.entries(facts).map(([k, f]) => `${k}: ${f.value}`).join('\n') || 'geen'}\n\nKennisbronnen:\n${
-              knowledge.map((k) => `- ${k.snippet} (${k.sourceName})`).join('\n') || 'geen'
+              knowledgeForPrompt(knowledge) || 'geen'
             }`,
           },
         ],

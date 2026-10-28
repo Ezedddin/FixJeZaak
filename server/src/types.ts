@@ -1,3 +1,6 @@
+import type { LawArticle } from './knowledge/laws/types.js';
+import type { Review } from './knowledge/types.js';
+
 /** Where a piece of information came from — always kept alongside the value
  * itself so the agent (and the UI) can distinguish fact from inference. */
 export type FactSource = 'document' | 'user_provided' | 'ai_inference' | 'external_knowledge';
@@ -44,4 +47,8 @@ export interface KnowledgeResult {
   snippet: string;
   sourceUrl: string;
   sourceName: string;
+  /** The official texts the explanation rests on, verbatim from
+   * wetten.overheid.nl. Empty for explanations without a statutory basis. */
+  articles: LawArticle[];
+  review: Review;
 }

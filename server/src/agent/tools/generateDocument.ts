@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { CASE_TYPES, caseTypeConfig } from '../../caseTypes/index.js';
 import { db } from '../../db.js';
-import { knowledgeFor } from '../../knowledge/index.js';
+import { citableArticles, knowledgeFor, knowledgeForPrompt, lawArticle } from '../../knowledge/index.js';
+import { unsupportedCitations } from '../../knowledge/citations.js';
 import { runRules } from '../../rules/engine.js';
 import type { CaseFacts } from '../../types.js';
 import { createPendingAction } from '../actions.js';
@@ -69,24 +70,42 @@ export const generateDocumentTool: ToolDefinition<Input> = {
     const knowledge = knowledgeFor(kase.caseType);
     const evidence = await evidenceSummaries(input.caseId);
 
-    let paragraphs: string[];
-    try {
-      const result = await callClaudeJSON<{ paragraphs: string[] }>({
+    // Every statute the letter cites must be one whose official text it was
+    // given. A draft that cites anything else gets one retry with that
+    // feedback, and is refused if it still does.
+    const allowed = citableArticles(kase.caseType);
+    const draft = (feedback: string) =>
+      callClaudeJSON<{ paragraphs: string[] }>({
         system: `Je schrijft een formele, feitelijke Nederlandse brief namens de gebruiker: een ${config.letter.title.toLowerCase()} aan ${recipient}. ${config.letter.instructions}
-Gebruik UITSLUITEND de gegeven feiten en kennisbronnen. Verzin geen wetsartikelen of juridische gronden die niet in de meegegeven kennis staan, en noem geen feiten die niet zijn gegeven. Gegevens die ontbreken maar in een brief horen (zoals naam, adres of handtekening van de gebruiker) vul je niet in maar geef je aan als [INVULLEN: omschrijving].
+Gebruik UITSLUITEND de gegeven feiten en kennisbronnen. Verzin geen wetsartikelen of juridische gronden die niet in de meegegeven kennis staan, en noem geen feiten die niet zijn gegeven. Noem een wetsartikel alleen als de wettekst ervan is meegegeven, schrijf het volledig uit (bijv. "artikel 7:670b BW") en gebruik het alleen voor wat die tekst zegt. Gegevens die ontbreken maar in een brief horen (zoals naam, adres of handtekening van de gebruiker) vul je niet in maar geef je aan als [INVULLEN: omschrijving].
 Als er geen relevante kennisbron is meegegeven, baseer de brief dan puur op de feiten, zonder een specifieke wettelijke grondslag te noemen. Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.`,
         content: `Gevalideerde feiten van de zaak:\n${factsToText(facts, labels)}\n\n${
           evidence.length > 0 ? `Bewijs dat de gebruiker heeft aangeleverd (mag als bijlage worden genoemd):\n${evidence.map((e) => `- ${e}`).join('\n')}\n\n` : ''
         }Relevante kennisbronnen:\n${
           knowledge.length > 0
-            ? knowledge.map((k) => `- ${k.snippet} (${k.sourceName})`).join('\n')
+            ? knowledgeForPrompt(knowledge)
             : 'Geen relevante kennisbron gevonden — noem geen specifieke wettelijke termijn of grondslag.'
-        }\n\nSchrijf de brief als losse alinea's.`,
+        }\n\nSchrijf de brief als losse alinea's.${feedback}`,
         maxTokens: 1500,
-      });
-      paragraphs = result.paragraphs;
+      }).then((result) => result.paragraphs);
+
+    let paragraphs: string[];
+    let unsupported: string[];
+    try {
+      paragraphs = await draft('');
+      unsupported = unsupportedCitations(paragraphs.join('\n'), allowed);
+      if (unsupported.length > 0) {
+        const citable = [...allowed].map((ref) => lawArticle(ref).citation).join(', ') || 'geen';
+        paragraphs = await draft(
+          `\n\nLet op: een eerdere versie noemde ${unsupported.join('; ')}. Die artikelen zijn niet meegegeven en mogen niet in de brief. Je mag alleen deze artikelen noemen: ${citable}.`,
+        );
+        unsupported = unsupportedCitations(paragraphs.join('\n'), allowed);
+      }
     } catch (error) {
       return { generated: false, reason: 'generation_failed', message: (error as Error).message };
+    }
+    if (unsupported.length > 0) {
+      return { generated: false, reason: 'unsupported_citations', citations: unsupported };
     }
 
     const action = await createPendingAction(input.caseId, config.letter.actionType, {

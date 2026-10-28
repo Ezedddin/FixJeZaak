@@ -1,35 +1,34 @@
-import type { KnowledgeResult } from '../../types.js';
+import { CONCEPT, type KnowledgeEntry } from '../types.js';
 
-const HUURCOMMISSIE = { sourceUrl: 'https://www.huurcommissie.nl', sourceName: 'Huurcommissie' };
-const LOKET = { sourceUrl: 'https://www.juridischloket.nl', sourceName: 'Het Juridisch Loket' };
-
-/**
- * Tenancy-law basics. Hand-written summaries.
- * ⚠️ To be reviewed by a jurist before being relied on for real advice.
- */
-export const HUUR_KNOWLEDGE: KnowledgeResult[] = [
+/** Tenancy law (Burgerlijk Wetboek Boek 7, titel 4). */
+export const HUUR_KNOWLEDGE: KnowledgeEntry[] = [
   {
     title: 'Onderhoud en gebreken',
     snippet:
-      'De verhuurder moet gebreken aan de woning verhelpen, tenzij dat onmogelijk is of kosten vergt die redelijkerwijs niet van hem kunnen worden verwacht. Kleine herstellingen komen voor rekening van de huurder (art. 7:206 en 7:217 BW).',
-    ...LOKET,
+      'De verhuurder moet op verzoek van de huurder gebreken verhelpen, tenzij dat onmogelijk is of uitgaven vergt die redelijkerwijs niet van hem te vergen zijn (art. 7:206 BW). Kleine herstellingen komen voor rekening van de huurder (art. 7:217 BW).',
+    basis: ['BW7:206', 'BW7:217'],
+    review: CONCEPT,
   },
   {
-    title: 'Borg terugbetalen',
+    title: 'Waarborgsom',
     snippet:
-      'Voor huurcontracten vanaf 1 juli 2023 (Wet goed verhuurderschap) is de borg maximaal twee keer de kale maandhuur, en moet de verhuurder de borg binnen 14 dagen na het einde van de huur terugbetalen, of binnen 30 dagen als hij kosten voor schade verrekent.',
-    ...LOKET,
+      'De waarborgsom is ten hoogste twee keer de kale huurprijs. De verhuurder betaalt haar binnen veertien dagen na het einde van de huur terug, of binnen dertig dagen als hij schade of nog openstaande huur verrekent; van een verrekening moet hij de huurder schriftelijk op de hoogte stellen met een volledige kostenspecificatie (art. 7:261b BW).',
+    basis: ['BW7:261b'],
+    review: CONCEPT,
   },
   {
     title: 'Huurverhoging',
     snippet:
-      'Een voorstel tot huurverhoging moet de verhuurder uiterlijk twee maanden voor de ingangsdatum schriftelijk doen (art. 7:252 BW).',
-    ...LOKET,
+      'Een voorstel tot wijziging van de huurprijs moet ten minste twee maanden voor de voorgestelde ingangsdatum schriftelijk worden gedaan, met onder meer de geldende huurprijs, de wijziging en de voorgestelde nieuwe huurprijs (art. 7:252 BW).',
+    basis: ['BW7:252'],
+    review: CONCEPT,
   },
   {
     title: 'Huurcommissie',
     snippet:
       'Bij geschillen over onder meer de huurprijs, servicekosten, huurverhoging of onderhoudsgebreken kan de huurder in veel gevallen een procedure starten bij de Huurcommissie.',
-    ...HUURCOMMISSIE,
+    basis: [],
+    source: { url: 'https://www.huurcommissie.nl', name: 'Huurcommissie' },
+    review: CONCEPT,
   },
 ];

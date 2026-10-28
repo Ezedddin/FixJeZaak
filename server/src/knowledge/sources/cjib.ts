@@ -1,43 +1,34 @@
-import type { KnowledgeResult } from '../../types.js';
+import { CONCEPT, type KnowledgeEntry } from '../types.js';
 
-/**
- * Static, hand-curated reference entries about the Dutch traffic-fine
- * objection procedure. These are deliberately kept generic and procedural —
- * no invented article numbers, no case-specific legal conclusions.
- *
- * ⚠️ This is a stub, not a legal knowledge base: it exists so the agent has
- * *something real and attributed* to cite instead of inventing legal
- * grounds, and so the codebase has a clear seam to plug in a maintained
- * source (official wetten.overheid.nl content, a reviewed legal database,
- * or real RAG over verified documents) before this is used for real advice.
- */
-export const CJIB_KNOWLEDGE: KnowledgeResult[] = [
+/** Traffic fines under the Wet Mulder (WAHV), and municipal parking charges. */
+export const CJIB_KNOWLEDGE: KnowledgeEntry[] = [
   {
-    title: 'Bezwaartermijn CJIB-verkeersboete',
+    title: 'Beroep bij de officier van justitie',
     snippet:
-      'Tegen een verkeersboete onder de Wet Mulder (WAHV), die via het CJIB wordt geïnd, kun je binnen 6 weken na de dagtekening van de beschikking beroep instellen bij de officier van justitie. Het CJIB geeft op zijn website aan hoe je dat doet.',
-    sourceUrl: 'https://www.cjib.nl',
-    sourceName: 'CJIB',
+      'Tegen een verkeersboete onder de Wet Mulder kan degene aan wie de beschikking is gericht beroep instellen bij de officier van justitie (art. 6 WAHV). De termijn daarvoor is zes weken (art. 6:7 Awb).',
+    basis: ['WAHV:6', 'AWB:6:7'],
+    review: CONCEPT,
   },
   {
-    title: 'Zekerheidstelling',
+    title: 'Vervolgstap na afwijzing: kantonrechter',
     snippet:
-      'Voordat de officier van justitie een beroep tegen een Mulder-boete in behandeling neemt, moet je in de regel het boetebedrag als zekerheid betalen. Wordt het beroep toegewezen, dan krijg je dat bedrag terug.',
-    sourceUrl: 'https://www.cjib.nl',
-    sourceName: 'CJIB',
+      'Tegen de beslissing van de officier van justitie kan beroep worden ingesteld bij de kantonrechter; het beroepschrift wordt ingediend bij de officier van justitie die heeft beslist (art. 9 WAHV). Ook daarvoor geldt een termijn van zes weken (art. 6:7 Awb).',
+    basis: ['WAHV:9', 'AWB:6:7'],
+    review: CONCEPT,
   },
   {
-    title: 'Vervolgstap na afwijzing',
+    title: 'Zekerheidstelling bij beroep bij de kantonrechter',
     snippet:
-      'Wijst de officier van justitie het beroep af, dan kun je binnen 6 weken beroep instellen bij de kantonrechter.',
-    sourceUrl: 'https://www.cjib.nl',
-    sourceName: 'CJIB',
+      'Bij beroep bij de kantonrechter moet de indiener zekerheid stellen voor de boete en de administratiekosten; bij een boete van € 225 of meer is dat € 225 plus de administratiekosten. De officier van justitie wijst daarop, en de zekerheid moet binnen twee weken worden gesteld, anders is het beroep niet-ontvankelijk (art. 11 WAHV).',
+    basis: ['WAHV:11'],
+    review: CONCEPT,
   },
   {
-    title: 'Bezwaartermijn gemeentelijke parkeerbelasting',
+    title: 'Bezwaar tegen gemeentelijke parkeerbelasting',
     snippet:
-      'Tegen een naheffingsaanslag parkeerbelasting van een gemeente kun je binnen 6 weken na dagtekening bezwaar maken bij de gemeente (heffingsambtenaar).',
-    sourceUrl: 'https://www.rijksoverheid.nl/onderwerpen/bezwaar-en-beroep',
-    sourceName: 'Rijksoverheid — Bezwaar en beroep',
+      'Tegen een naheffingsaanslag parkeerbelasting van een gemeente maak je bezwaar bij de gemeente (de heffingsambtenaar), binnen zes weken.',
+    basis: [],
+    source: { url: 'https://www.rijksoverheid.nl/onderwerpen/bezwaar-en-beroep', name: 'Rijksoverheid — Bezwaar en beroep' },
+    review: CONCEPT,
   },
 ];

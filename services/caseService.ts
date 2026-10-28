@@ -165,6 +165,13 @@ async function generateLegalDocument(
             : result.ruleFlags.map((r) => r.message).join(' '),
       };
     }
+    if (result.reason === 'unsupported_citations') {
+      return {
+        ok: false,
+        message:
+          'We konden geen brief opstellen waarvan alle wetsverwijzingen gecontroleerd zijn. Probeer het opnieuw, of leg je zaak voor aan een jurist via het Hulp-tabblad.',
+      };
+    }
     return { ok: false, message: failed };
   }
 

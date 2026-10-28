@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
-    "db:push": "prisma db push"
+    "db:push": "prisma db push",
+    "laws:sync": "tsx scripts/syncLaws.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.68.0",
@@ -31,6 +32,7 @@
     "@types/multer": "^2.0.0",
     "@types/node": "^22.15.30",
     "@types/supertest": "^6.0.3",
+    "fast-xml-parser": "^5.11.2",
     "prisma": "^6.16.3",
     "supertest": "^7.1.4",
     "tsx": "^4.20.6",
