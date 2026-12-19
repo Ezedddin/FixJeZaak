@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type {
   Analysis,
+  CaseMandate,
   CaseEvent,
   CaseStatus,
   Evidence,
@@ -29,6 +30,9 @@ interface CasesState {
   approveGeneratedDocument: (caseId: string) => void;
   setStatus: (caseId: string, status: CaseStatus, nextAction?: string) => void;
   submitCase: (caseId: string) => void;
+  setMandate: (caseId: string, mandate: CaseMandate) => void;
+  revokeMandate: (caseId: string) => void;
+  markFilingRequested: (caseId: string) => void;
 }
 
 const DEMO_CASE_IDS = [
@@ -154,6 +158,59 @@ export const useCasesStore = create<CasesState>()(
           cases: state.cases.map((c) =>
             c.id === caseId ? touch({ ...c, status, nextAction: nextAction ?? c.nextAction }) : c,
           ),
+        })),
+
+      setMandate: (caseId, mandate) =>
+        set((state) => ({
+          cases: state.cases.map((c) =>
+            c.id === caseId
+              ? touch({
+                  ...c,
+                  mandate,
+                  timeline: [
+                    ...c.timeline,
+                    { id: generateId('evt'), type: 'notitie', date: mandate.signedAt, title: 'Machtiging ondertekend' },
+                  ],
+                })
+              : c,
+          ),
+        })),
+
+      revokeMandate: (caseId) =>
+        set((state) => ({
+          cases: state.cases.map((c) => {
+            if (c.id !== caseId || !c.mandate) return c;
+            const now = new Date().toISOString();
+            const filingWithdrawn = Boolean(c.filingRequestedAt) && c.status === 'ready_to_submit';
+            return touch({
+              ...c,
+              mandate: undefined,
+              filingRequestedAt: undefined,
+              ...(filingWithdrawn
+                ? { status: 'action_required' as const, nextAction: 'Verstuur je goedgekeurde bezwaar zelf, of geef FixJeZaak opnieuw een machtiging.' }
+                : {}),
+              timeline: [...c.timeline, { id: generateId('evt'), type: 'notitie', date: now, title: 'Machtiging ingetrokken' }],
+            });
+          }),
+        })),
+
+      markFilingRequested: (caseId) =>
+        set((state) => ({
+          cases: state.cases.map((c) => {
+            if (c.id !== caseId) return c;
+            const now = new Date().toISOString();
+            return touch({
+              ...c,
+              status: 'ready_to_submit',
+              filingRequestedAt: now,
+              nextAction:
+                'Een jurist van FixJeZaak dient je bezwaar namens jou in. Je krijgt bericht zodra het verstuurd is.',
+              timeline: [
+                ...c.timeline,
+                { id: generateId('evt'), type: 'notitie', date: now, title: 'Indienen door FixJeZaak aangevraagd' },
+              ],
+            });
+          }),
         })),
 
       submitCase: (caseId) =>

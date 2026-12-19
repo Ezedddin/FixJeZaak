@@ -1,6 +1,7 @@
 import type { Analysis, RecommendedAction } from './analysis';
 import type { Evidence } from './evidence';
 import type { GeneratedLegalDocument, LegalDocument } from './document';
+import type { CaseMandate } from './mandate';
 
 export type CaseCategory =
   | 'boete'
@@ -71,4 +72,8 @@ export interface LegalCase {
   /** Id of the linked case in the FixJeZaak backend (agent, rules, approval
    * gate). Absent until linking succeeded (e.g. the backend was unreachable). */
   backendCaseId?: string;
+  /** Active machtiging for FixJeZaak to act on the user's behalf in this case. */
+  mandate?: CaseMandate;
+  /** When the user asked FixJeZaak to file the approved letter for them. */
+  filingRequestedAt?: string;
 }

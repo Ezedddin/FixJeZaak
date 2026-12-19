@@ -5,6 +5,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { actionsRouter } from './routes/actions.js';
 import { assessmentRouter } from './routes/assessment.js';
 import { bookingsRouter } from './routes/bookings.js';
+import { mandatesRouter } from './routes/mandates.js';
 import { casesRouter } from './routes/cases.js';
 import { chatRouter } from './routes/chat.js';
 import { documentsRouter } from './routes/documents.js';
@@ -30,5 +31,6 @@ app.use('/cases', assessmentRouter);
 app.use('/intake', intakeRouter);
 app.use('/tools', toolsRouter);
 app.use('/', bookingsRouter);
+app.use('/', mandatesRouter);
 
 app.use(errorHandler);

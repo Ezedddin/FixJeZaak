@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { validateBody } from '../middleware/validate.js';
 import { toJson } from '../utils/json.js';
+import { findActiveMandate } from './mandates.js';
 
 export const actionsRouter = Router();
 
@@ -42,6 +43,47 @@ actionsRouter.post('/:caseId/actions/:actionId/approve', validateBody(approveSch
     });
     await db.case.update({ where: { id: req.params.caseId }, data: { status: 'approved' } });
 
+    res.json({ action: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * The user asks FixJeZaak to file an approved letter on their behalf. Needs
+ * an approved action and an active mandate for the case. This only queues
+ * the request for a jurist (see GET /submission-requests); nothing is sent
+ * automatically.
+ */
+actionsRouter.post('/:caseId/actions/:actionId/request-submission', async (req, res, next) => {
+  try {
+    const action = await db.action.findUnique({ where: { id: req.params.actionId } });
+    if (!action || action.caseId !== req.params.caseId) {
+      res.status(404).json({ error: 'action_not_found' });
+      return;
+    }
+    if (action.status === 'submission_requested') {
+      res.json({ action });
+      return;
+    }
+    if (action.status !== 'approved') {
+      res.status(409).json({ error: 'action_not_approved', status: action.status });
+      return;
+    }
+    const mandate = await findActiveMandate(action.caseId);
+    if (!mandate) {
+      res.status(409).json({ error: 'mandate_required' });
+      return;
+    }
+
+    const payload = (action.payload as Record<string, unknown> | null) ?? {};
+    const updated = await db.action.update({
+      where: { id: action.id },
+      data: {
+        status: 'submission_requested',
+        payload: toJson({ ...payload, mandateId: mandate.id, submissionRequestedAt: new Date().toISOString() }),
+      },
+    });
     res.json({ action: updated });
   } catch (error) {
     next(error);

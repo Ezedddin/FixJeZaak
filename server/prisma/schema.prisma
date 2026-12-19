@@ -39,6 +39,7 @@ model Case {
   messages  Message[]
   documents Document[]
   actions   Action[]
+  mandates  Mandate[]
 }
 
 model Message {
@@ -76,7 +77,7 @@ model Action {
   id        String   @id @default(cuid())
   caseId    String
   type      String // "prepare_objection", extensible later
-  status    String   @default("draft") // draft -> pending_approval -> approved | rejected
+  status    String   @default("draft") // draft -> pending_approval -> approved | rejected; approved -> submission_requested (FixJeZaak files it under a mandate) -> submitted
   payload   Json
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -97,4 +98,35 @@ model Booking {
   question       String
   status         String   @default("requested") // requested -> contacted -> done
   createdAt      DateTime @default(now())
+}
+
+// A written authorization (machtiging) from the user for FixJeZaak to act on
+// their behalf in ONE case: file the approved objection and handle the
+// correspondence about it. The exact text the user signed is stored verbatim
+// together with a SHA-256 hash, so it can be shown to an authority later and
+// any change to it is detectable. Revoking keeps the row (audit trail).
+model Mandate {
+  id            String    @id @default(cuid())
+  caseId        String
+  userId        String
+  version       String // template version the text was rendered from
+  fullName      String
+  dateOfBirth   String?
+  address       String
+  postcode      String
+  city          String
+  authority     String // who the objection goes to, e.g. "CJIB"
+  subject       String // what the objection is about
+  reference     String? // kenmerk / beschikkingsnummer
+  text          String // the full text exactly as signed
+  textHash      String // sha256 of `text`
+  signatureName String // the name the user typed to sign
+  signedAt      DateTime  @default(now())
+  signedIp      String?
+  signedAgent   String?
+  revokedAt     DateTime?
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
 }

@@ -5,3 +5,4 @@ export * from './evidence';
 export * from './analysis';
 export * from './notification';
 export * from './chat';
+export * from './mandate';

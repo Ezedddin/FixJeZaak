@@ -80,7 +80,7 @@ export default function ProfileScreen() {
         {
           key: 'permissions',
           label: 'Machtigingen',
-          subtitle: 'Camera en meldingen',
+          subtitle: 'Camera, meldingen en juridische machtigingen',
           icon: KeyRound,
           onPress: () => router.push('/profile/permissions'),
         },

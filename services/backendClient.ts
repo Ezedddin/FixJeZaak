@@ -61,6 +61,17 @@ export interface BackendCase {
 
 class BackendUnavailableError extends Error {}
 
+/** The backend answered with an error status; `code` is its `error` field. */
+export class BackendHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+    body: string,
+  ) {
+    super(`Backend-fout (${status}): ${body.slice(0, 300)}`);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!BACKEND_URL) throw new BackendUnavailableError('EXPO_PUBLIC_BACKEND_URL ontbreekt.');
 
@@ -79,7 +90,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const text = await response.text().catch(() => '');
-    throw new Error(`Backend-fout (${response.status}): ${text.slice(0, 300)}`);
+    let code: string | undefined;
+    try {
+      code = (JSON.parse(text) as { error?: string }).error;
+    } catch {
+      code = undefined;
+    }
+    throw new BackendHttpError(response.status, code, text);
   }
   return (await response.json()) as T;
 }
@@ -280,6 +297,50 @@ async function rejectAction(caseId: string, actionId: string): Promise<{ action:
   return request(`/cases/${caseId}/actions/${actionId}/reject`, { method: 'POST' });
 }
 
+export interface BackendMandate {
+  id: string;
+  caseId: string;
+  version: string;
+  fullName: string;
+  authority: string;
+  subject: string;
+  reference: string | null;
+  text: string;
+  verificationCode: string;
+  signedAt: string;
+  revokedAt: string | null;
+}
+
+export interface MandateDetails {
+  fullName: string;
+  dateOfBirth?: string;
+  address: string;
+  postcode: string;
+  city: string;
+  authority: string;
+  subject: string;
+  reference?: string;
+}
+
+async function previewMandate(caseId: string, details: MandateDetails): Promise<{ text: string; version: string }> {
+  return request(`/cases/${caseId}/mandates/preview`, { method: 'POST', body: JSON.stringify(details) });
+}
+
+async function signMandate(
+  caseId: string,
+  input: MandateDetails & { userId: string; signatureName: string; consent: true },
+): Promise<{ mandate: BackendMandate }> {
+  return request(`/cases/${caseId}/mandates`, { method: 'POST', body: JSON.stringify(input) });
+}
+
+async function revokeMandate(caseId: string, mandateId: string): Promise<{ mandate: BackendMandate }> {
+  return request(`/cases/${caseId}/mandates/${mandateId}/revoke`, { method: 'POST' });
+}
+
+async function requestSubmission(caseId: string, actionId: string): Promise<{ action: BackendAction }> {
+  return request(`/cases/${caseId}/actions/${actionId}/request-submission`, { method: 'POST' });
+}
+
 export const backendClient = {
   isConfigured: isBackendConfigured,
   createCase,
@@ -298,4 +359,8 @@ export const backendClient = {
   roleplayTurn,
   approveAction,
   rejectAction,
+  previewMandate,
+  signMandate,
+  revokeMandate,
+  requestSubmission,
 };

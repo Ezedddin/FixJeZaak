@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { FileText, MessageCircle } from 'lucide-react-native';
+import { ChevronRight, FileSignature, FileText, MessageCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
@@ -7,16 +7,21 @@ import { CaseTimeline } from '@/components/case';
 import { BottomSheet, Button, DeadlineBadge, ScreenHeader, StatusBadge } from '@/components/ui';
 import { DocumentCard } from '@/components/document/DocumentCard';
 import { colors, radius, shadow, spacing, typography } from '@/constants/theme';
+import { mandateService } from '@/services/mandateService';
 import { useCasesStore, selectCaseById } from '@/store/casesStore';
 import { caseStatusMeta } from '@/utils/caseStatus';
+import { formatDate } from '@/utils/format';
 
 export default function CaseDashboardScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const cases = useCasesStore((state) => state.cases);
   const markSubmitted = useCasesStore((state) => state.submitCase);
+  const markFilingRequested = useCasesStore((state) => state.markFilingRequested);
   const legalCase = selectCaseById(cases, id);
   const [docsSheetVisible, setDocsSheetVisible] = useState(false);
+  const [filing, setFiling] = useState(false);
+  const [filingError, setFilingError] = useState<string | null>(null);
 
   if (!legalCase) {
     return (
@@ -27,6 +32,31 @@ export default function CaseDashboardScreen() {
   }
 
   const statusMeta = caseStatusMeta(legalCase.status);
+  const openMandate = (fileAfterSigning: boolean) =>
+    router.push({
+      pathname: '/case/[id]/mandate',
+      params: fileAfterSigning ? { id: legalCase.id, file: '1' } : { id: legalCase.id },
+    });
+
+  async function handleLetFixJeZaakFile() {
+    if (!legalCase) return;
+    if (!legalCase.mandate) {
+      openMandate(true);
+      return;
+    }
+    setFiling(true);
+    setFilingError(null);
+    const result = await mandateService.requestFiling(
+      legalCase.backendCaseId,
+      legalCase.generatedDocument?.backendActionId,
+    );
+    setFiling(false);
+    if (!result.ok) {
+      setFilingError(result.message);
+      return;
+    }
+    markFilingRequested(legalCase.id);
+  }
   const ctaTarget = nextActionTarget(legalCase.id, legalCase.status);
 
   return (
@@ -54,6 +84,14 @@ export default function CaseDashboardScreen() {
           {legalCase.status === 'action_required' && legalCase.generatedDocument?.status === 'goedgekeurd' ? (
             <>
               <Button
+                label="Laat FixJeZaak indienen"
+                icon={FileSignature}
+                loading={filing}
+                onPress={() => void handleLetFixJeZaakFile()}
+              />
+              {filingError ? <Text style={styles.filingError}>{filingError}</Text> : null}
+              <Button
+                variant="secondary"
                 label="Deel je bezwaar"
                 onPress={() => {
                   const doc = legalCase.generatedDocument!;
@@ -66,13 +104,30 @@ export default function CaseDashboardScreen() {
                 }}
               />
               <Button
-                label="Ik heb het verstuurd"
+                label="Ik heb het zelf verstuurd"
                 variant="secondary"
                 onPress={() => markSubmitted(legalCase.id)}
               />
             </>
           ) : null}
         </View>
+
+        {legalCase.mandate || legalCase.generatedDocument ? (
+          <Pressable style={styles.mandateRow} onPress={() => openMandate(false)} accessibilityRole="button">
+            <View style={styles.quickActionIcon}>
+              <FileSignature size={18} color={legalCase.mandate ? colors.success : colors.primary} strokeWidth={2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.mandateTitle}>Machtiging</Text>
+              <Text style={styles.mandateSubtitle}>
+                {legalCase.mandate
+                  ? `Actief sinds ${formatDate(legalCase.mandate.signedAt)}`
+                  : 'Laat FixJeZaak namens jou optreden'}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.textTertiary} />
+          </Pressable>
+        ) : null}
 
         <View style={styles.quickActions}>
           <QuickAction
@@ -139,6 +194,29 @@ function nextActionTarget(
 }
 
 const styles = StyleSheet.create({
+  filingError: {
+    ...typography.small,
+    color: colors.danger,
+  },
+  mandateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  mandateTitle: {
+    ...typography.bodyMedium,
+    color: colors.textPrimary,
+  },
+  mandateSubtitle: {
+    ...typography.small,
+    color: colors.textSecondary,
+    marginTop: 1,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.background,

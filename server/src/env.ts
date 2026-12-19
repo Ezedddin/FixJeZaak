@@ -11,6 +11,10 @@ export const env = {
   port: Number(process.env.PORT) || 4000,
   corsOrigin: process.env.CORS_ORIGIN || '*',
   adminToken: process.env.ADMIN_TOKEN ?? '',
+  // Who users authorize in a machtiging. Fill in the legal entity before
+  // going live, e.g. MANDATE_AGENT_DETAILS="KvK 12345678, Straat 1, 1000 AA Amsterdam".
+  mandateAgentName: process.env.MANDATE_AGENT_NAME || 'FixJeZaak',
+  mandateAgentDetails: process.env.MANDATE_AGENT_DETAILS ?? '',
 };
 
 if (!env.anthropicApiKey) {
