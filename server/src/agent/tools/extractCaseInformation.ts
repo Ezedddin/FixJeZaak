@@ -10,10 +10,19 @@ import { ToolValidationError, type ToolDefinition } from './types.js';
 const schema = z.object({ caseId: z.string().min(1), documentId: z.string().min(1) });
 type Input = z.infer<typeof schema>;
 
-interface RawExtraction {
-  confidence: Partial<Record<string, number>>;
-  [key: string]: unknown;
-}
+// What the model may return: each known field as text, a number or null,
+// plus a confidence per field. Unknown keys are dropped.
+const fieldValue = z.union([z.string().trim().max(500), z.number().finite(), z.null()]).optional();
+const extractionSchema = z.object({
+  ...Object.fromEntries(TRAFFIC_FINE_FIELD_KEYS.map((key) => [key, fieldValue])),
+  confidence: z
+    .record(z.string(), z.number().transform((n) => Math.min(1, Math.max(0, n))))
+    .optional()
+    .default({}),
+});
+type RawExtraction = Record<string, string | number | null | undefined> & {
+  confidence: Record<string, number>;
+};
 
 const FIELD_LIST = TRAFFIC_FINE_FIELD_KEYS.join(', ');
 
@@ -45,7 +54,7 @@ export const extractCaseInformationTool: ToolDefinition<Input> = {
 
     let raw: RawExtraction;
     try {
-      raw = await callClaudeJSON<RawExtraction>({
+      const modelOutput = await callClaudeJSON<unknown>({
         tier: 'fast',
         system: `Je haalt uitsluitend gegevens uit het document die daadwerkelijk zichtbaar zijn. Vul een veld nooit in op basis van aannames — laat het dan op null staan. Mogelijke velden: ${FIELD_LIST}. Antwoord als JSON object met deze velden (null waar niet aanwezig) plus een "confidence" object dat per ingevuld veld een getal tussen 0 en 1 geeft.`,
         content: [
@@ -57,6 +66,7 @@ export const extractCaseInformationTool: ToolDefinition<Input> = {
         ],
         maxTokens: 700,
       });
+      raw = extractionSchema.parse(modelOutput) as RawExtraction;
     } catch (error) {
       return { error: 'extraction_failed', message: (error as Error).message };
     }

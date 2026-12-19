@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import { db } from '../../db.js';
 import { runRules } from '../../rules/engine.js';
-import type { CaseFacts, KnowledgeResult } from '../../types.js';
+import type { CaseFacts } from '../../types.js';
 import { createPendingAction } from '../actions.js';
 import { callClaudeJSON } from '../claudeClient.js';
-import { searchKnowledge } from '../../knowledge/index.js';
+import {
+  citationLabel,
+  findUnsupportedCitations,
+  formatSourcesForPrompt,
+  legalSourcesForCase,
+  toKnowledgeResult,
+} from '../../knowledge/index.js';
 import { ToolValidationError, type ToolDefinition } from './types.js';
 
 const schema = z.object({
@@ -12,6 +18,10 @@ const schema = z.object({
   documentType: z.literal('bezwaarschrift'),
 });
 type Input = z.infer<typeof schema>;
+
+const letterSchema = z.object({
+  paragraphs: z.array(z.string().trim().min(1).max(4000)).min(1).max(40),
+});
 
 function factsToText(facts: CaseFacts): string {
   return Object.entries(facts)
@@ -61,34 +71,52 @@ export const generateDocumentTool: ToolDefinition<Input> = {
     }
 
     const authority = (facts.authority?.value as string) ?? 'de instantie';
-    const offence = (facts.offence?.value as string) ?? '';
-    const knowledge: KnowledgeResult[] = await searchKnowledge(`bezwaartermijn ${offence}`, kase.caseType);
+    const sources = legalSourcesForCase(kase.caseType, facts);
 
     let paragraphs: string[];
     try {
-      const result = await callClaudeJSON<{ paragraphs: string[] }>({
+      const raw = await callClaudeJSON<unknown>({
         tier: 'quality',
-        system:
-          'Je schrijft een formeel, feitelijk Nederlands bezwaarschrift. Gebruik UITSLUITEND de gegeven feiten en kennisbronnen. Verzin geen wetsartikelen of bezwaargronden die niet in de meegegeven kennis staan. Als er geen relevante kennisbron is meegegeven, baseer het bezwaar dan puur op de feitelijke onjuistheid/onderbouwing en vraag om heroverweging, zonder een specifieke wettelijke grondslag te noemen. Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.',
+        system: `Je schrijft een formeel, feitelijk Nederlands bezwaar- of beroepschrift. Gebruik UITSLUITEND de gegeven feiten en kennisbronnen.
+- Verzin geen wetsartikelen of bezwaargronden die niet in de meegegeven kennis staan.
+- Verwijs naar een wetsartikel uit de kennisbronnen wanneer het een argument van de gebruiker ondersteunt, met de aanduiding zoals tussen de blokhaken staat (bijvoorbeeld "artikel 6:5 Awb"). Noem een artikel alleen als het past bij de feiten; noem nooit een artikel dat niet in de kennisbronnen staat.
+- Gebruik de naam van de procedure (bezwaar of administratief beroep) en de instantie zoals de kennisbronnen die noemen.
+- Als er geen relevante kennisbron is meegegeven, baseer het bezwaar dan puur op de feitelijke onjuistheid/onderbouwing en vraag om heroverweging, zonder een specifieke wettelijke grondslag te noemen.
+Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.`,
         content: `Gevalideerde feiten van de zaak:\n${factsToText(facts)}\n\nRelevante kennisbronnen:\n${
-          knowledge.length > 0
-            ? knowledge.map((k) => `- ${k.snippet} (${k.sourceName})`).join('\n')
+          sources.length > 0
+            ? formatSourcesForPrompt(sources)
             : 'Geen relevante kennisbron gevonden — noem geen specifieke wettelijke termijn of grondslag.'
         }\n\nSchrijf het bezwaarschrift als losse alinea's.`,
-        maxTokens: 900,
+        maxTokens: 1200,
       });
-      paragraphs = result.paragraphs;
+      paragraphs = letterSchema.parse(raw).paragraphs;
     } catch (error) {
       return { generated: false, reason: 'generation_failed', message: (error as Error).message };
     }
+
+    const knowledge = sources.map(toKnowledgeResult);
+    // Articles the letter mentions that it was not given: the jurist sees
+    // these as a warning before filing.
+    const citationWarnings = findUnsupportedCitations(paragraphs.join('\n'), sources);
+    const citedArticles = sources
+      .map((entry) => citationLabel(entry))
+      .filter((label): label is string => label !== null && paragraphs.some((p) => p.includes(label)));
 
     const action = await createPendingAction(input.caseId, 'prepare_objection', {
       recipient: authority,
       paragraphs,
       usedFacts: Object.keys(facts),
-      usedKnowledge: knowledge.map((k) => ({ title: k.title, sourceUrl: k.sourceUrl })),
+      usedKnowledge: knowledge.map((k) => ({
+        title: k.title,
+        sourceUrl: k.sourceUrl,
+        ...(k.law ? { law: k.law, article: k.article } : {}),
+        verified: k.verified ?? false,
+      })),
+      citedArticles,
+      citationWarnings,
     });
 
-    return { generated: true, actionId: action.id, paragraphs, sources: knowledge };
+    return { generated: true, actionId: action.id, paragraphs, sources: knowledge, citationWarnings };
   },
 };

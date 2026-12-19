@@ -49,6 +49,9 @@ interface LetterPayload {
   submittedAt?: string;
   submittedBy?: { id: string; name: string };
   juristNote?: string;
+  usedKnowledge?: { title: string; law?: string; article?: string; verified?: boolean }[];
+  citedArticles?: string[];
+  citationWarnings?: string[];
 }
 
 function submissionView(action: Action, mandate: Mandate | null, responses: AuthorityResponse[] = []) {
@@ -63,6 +66,10 @@ function submissionView(action: Action, mandate: Mandate | null, responses: Auth
     submittedAt: payload.submittedAt ?? null,
     submittedBy: payload.submittedBy ?? null,
     juristNote: payload.juristNote ?? null,
+    citedArticles: payload.citedArticles ?? [],
+    // Articles in the letter that were not in the knowledge base.
+    citationWarnings: payload.citationWarnings ?? [],
+    unverifiedSources: (payload.usedKnowledge ?? []).filter((k) => !k.verified).map((k) => k.title),
     responses: responses.map(publicResponse),
     mandate: mandate
       ? { ...publicMandate(mandate), address: mandate.address, postcode: mandate.postcode, city: mandate.city }

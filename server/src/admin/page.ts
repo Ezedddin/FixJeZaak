@@ -47,6 +47,7 @@ export function adminPage(nonce: string): string {
   .badge.open { background: var(--warningBg); color: var(--warning); }
   .badge.done { background: var(--successBg); color: var(--success); }
   .badge.info { background: var(--accentBg); color: var(--accent); }
+  .warn { background: var(--warningBg); color: var(--warning); border-radius: 8px; padding: 8px 12px; margin-top: 12px; }
   details { margin-top: 12px; }
   summary { cursor: pointer; color: var(--accent); font-size: 14px; }
   pre { white-space: pre-wrap; background: var(--muted); border-radius: 12px; padding: 12px; font: 13px/1.5 ui-monospace, Menlo, monospace; }
@@ -199,8 +200,11 @@ export function adminPage(nonce: string): string {
         [row('Instantie', item.recipient)],
         m ? [row('Onderwerp', m.subject), row('Kenmerk', m.reference), row('Adres', m.address + ', ' + m.postcode + ' ' + m.city),
              row('Machtiging', 'Ondertekend ' + formatDate(m.signedAt) + ' - code ' + m.verificationCode + (m.revokedAt ? ' (ingetrokken)' : ''))] : [row('Machtiging', 'Niet gevonden')],
-        [row('Notitie', item.juristNote), row('Dossier', item.caseId)]
+        [row('Wetsartikelen', (item.citedArticles || []).join(', ')),
+         row('Notitie', item.juristNote), row('Dossier', item.caseId)]
       )),
+      (item.citationWarnings || []).length ? el('p', { class: 'warn', text: 'Let op: de brief noemt artikel ' + item.citationWarnings.join(', ') + ', dat niet in de kennisbank staat. Controleer dit voor het indienen.' }) : null,
+      (item.unverifiedSources || []).length ? el('p', { class: 'warn', text: 'Nog niet door een jurist gecontroleerde bronnen gebruikt: ' + item.unverifiedSources.join('; ') + '.' }) : null,
       el('div', { class: 'actions' }, [
         el('button', { type: 'button', text: 'Brief downloaden', onclick: function () { download('bezwaar-' + item.actionId + '.txt', letterText(item)); } }),
         m ? el('button', { type: 'button', text: 'Machtiging downloaden', onclick: function () { download('machtiging-' + m.verificationCode + '.txt', mandateText(item)); } }) : null,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { db } from '../db.js';
-import { searchKnowledge } from '../knowledge/index.js';
+import { formatSourcesForPrompt, legalSourcesForCase, toKnowledgeResult } from '../knowledge/index.js';
 import { runRules } from '../rules/engine.js';
 import type { CaseFacts, KnowledgeResult, RuleResult } from '../types.js';
 import { callClaudeJSON } from './claudeClient.js';
@@ -44,13 +44,13 @@ export async function assessCase(
   const facts = (kase.facts as CaseFacts | null) ?? {};
   const ruleFlags = runRules(kase.caseType, facts);
   const hasBlockingErrors = ruleFlags.some((r) => r.severity === 'error');
-  const authority = (facts.authority?.value as string | undefined) ?? '';
-  const sources = await searchKnowledge(`bezwaartermijn ${authority}`, kase.caseType);
+  const legalSources = legalSourcesForCase(kase.caseType, facts, input.description ?? '');
+  const sources = legalSources.map(toKnowledgeResult);
 
   const raw = await callClaudeJSON<unknown>({
     tier: 'quality',
     system: `Je bent de juridisch analist van FixJeZaak. Je geeft een nuchtere inschatting van hoe sterk een bezwaar lijkt, UITSLUITEND op basis van de meegegeven feiten, regel-uitkomsten en kennisbronnen.
-- Noem in "inFavor" en "potentialIssues" alleen punten die direct volgen uit de feiten, de regel-uitkomsten of het verhaal van de gebruiker. Verzin geen feiten, wetsartikelen of bezwaargronden.
+- Noem in "inFavor" en "potentialIssues" alleen punten die direct volgen uit de feiten, de regel-uitkomsten of het verhaal van de gebruiker. Verzin geen feiten, wetsartikelen of bezwaargronden. Een wetsartikel noem je alleen als het in de kennisbronnen staat, met de aanduiding tussen de blokhaken.
 - Als er regel-uitkomsten met severity "error" zijn of cruciale gegevens ontbreken, is de strength "onvoldoende_informatie".
 - Gebruik geen percentages en geef geen garanties over de uitkomst.
 - "advice" is één korte aanbevolen vervolgstap.
@@ -66,7 +66,7 @@ Regel-uitkomsten:
 ${ruleFlags.length > 0 ? ruleFlags.map((r) => `- [${r.severity}] ${r.message}`).join('\n') : 'geen bevindingen'}
 
 Kennisbronnen:
-${sources.length > 0 ? sources.map((s) => `- ${s.snippet} (${s.sourceName})`).join('\n') : 'geen relevante bron gevonden'}`,
+${legalSources.length > 0 ? formatSourcesForPrompt(legalSources) : 'geen relevante bron gevonden'}`,
     maxTokens: 900,
   });
 

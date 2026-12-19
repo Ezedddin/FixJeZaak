@@ -34,7 +34,7 @@ describe('model tiers', () => {
 
     const request = lastRequest();
     expect(request.model).toBe('claude-sonnet-5-5');
-    expect(request.max_tokens).toBe(900 + 8000);
+    expect(request.max_tokens).toBe(1200 + 8000);
     expect(request.thinking).toBeUndefined();
   });
 
@@ -77,4 +77,46 @@ describe('model tiers', () => {
       'model_output_truncated',
     );
   });
+
+  it('rejects a letter that does not match the schema', async () => {
+    const kase = await createTestCase({
+      facts: {
+        authority: { value: 'CJIB', source: 'document', needsConfirmation: false },
+        offence: { value: 'speeding', source: 'document', needsConfirmation: false },
+        reference_number: { value: 'ABC123', source: 'document', needsConfirmation: false },
+        fine_amount: { value: 240, source: 'document', needsConfirmation: false },
+      },
+    });
+    createSpy.mockResolvedValueOnce(claudeJsonResponse({ paragraphs: [] }) as never);
+
+    const result = (await generateDocumentTool.handler(
+      { caseId: kase.id, documentType: 'bezwaarschrift' },
+      { caseId: kase.id },
+    )) as { generated: boolean; reason?: string };
+
+    expect(result).toMatchObject({ generated: false, reason: 'generation_failed' });
+  });
+
+  it('warns the jurist about an article the letter cites that is not in the knowledge base', async () => {
+    const kase = await createTestCase({
+      facts: {
+        authority: { value: 'CJIB', source: 'document', needsConfirmation: false },
+        offence: { value: 'speeding', source: 'document', needsConfirmation: false },
+        reference_number: { value: 'ABC123', source: 'document', needsConfirmation: false },
+        fine_amount: { value: 240, source: 'document', needsConfirmation: false },
+      },
+    });
+    createSpy.mockResolvedValueOnce(
+      claudeJsonResponse({ paragraphs: ['Op grond van artikel 999 Verzonnen Wet is de boete onterecht.'] }) as never,
+    );
+
+    const result = (await generateDocumentTool.handler(
+      { caseId: kase.id, documentType: 'bezwaarschrift' },
+      { caseId: kase.id },
+    )) as { generated: boolean; citationWarnings: string[] };
+
+    expect(result.generated).toBe(true);
+    expect(result.citationWarnings).toEqual(['999']);
+  });
 });
+

@@ -44,6 +44,11 @@ export interface KnowledgeResult {
   snippet: string;
   sourceUrl: string;
   sourceName: string;
+  /** Set for a law article: the law's short name and article, e.g. "Awb" and "6:5". */
+  law?: string;
+  article?: string;
+  /** Whether a jurist has checked this entry. */
+  verified?: boolean;
 }
 
 /** The structured extraction schema for a Dutch traffic/parking fine.

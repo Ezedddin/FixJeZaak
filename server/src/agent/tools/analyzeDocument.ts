@@ -8,11 +8,11 @@ import { ToolValidationError, type ToolDefinition } from './types.js';
 const schema = z.object({ caseId: z.string().min(1), documentId: z.string().min(1) });
 type Input = z.infer<typeof schema>;
 
-interface DocumentUnderstanding {
-  readable: boolean;
-  documentType: string;
-  notes: string;
-}
+const understandingSchema = z.object({
+  readable: z.boolean(),
+  documentType: z.string().trim().min(1).max(100),
+  notes: z.string().max(1000),
+});
 
 /** Stage 1 of document processing: can we actually read this, and what is
  * it? Kept separate from structured extraction (stage 2) so an unreadable
@@ -49,7 +49,7 @@ export const analyzeDocumentTool: ToolDefinition<Input> = {
     }
 
     try {
-      const parsed = await callClaudeJSON<DocumentUnderstanding>({
+      const raw = await callClaudeJSON<unknown>({
         tier: 'fast',
         system:
           'Je beoordeelt alleen of een document leesbaar is en wat voor type document het is. Je haalt hier geen inhoudelijke gegevens uit. Antwoord als JSON: {"readable": boolean, "documentType": string, "notes": string}.',
@@ -62,6 +62,7 @@ export const analyzeDocumentTool: ToolDefinition<Input> = {
         ],
         maxTokens: 300,
       });
+      const parsed = understandingSchema.parse(raw);
 
       await db.document.update({
         where: { id: document.id },
