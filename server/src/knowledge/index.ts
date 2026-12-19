@@ -7,11 +7,12 @@ export type { KnowledgeEntry, LegalTopic } from './types.js';
 /** Which topics can apply to each case type. A case type that is not here
  * has no knowledge yet, so the model gets no sources and may cite nothing. */
 const CASE_TYPE_TOPICS: Record<string, LegalTopic[]> = {
-  boete: ['bezwaar', 'verkeersboete', 'parkeerbelasting'],
-  overheid: ['bezwaar', 'woz'],
+  boete: ['algemeen', 'bezwaar', 'verkeersboete', 'parkeerbelasting'],
+  overheid: ['algemeen', 'bezwaar', 'woz'],
 };
 
-const MAX_SOURCES_PER_CASE = 8;
+const MAX_SOURCES_PER_CASE = 16;
+const GENERAL_TOPICS: LegalTopic[] = ['algemeen', 'bezwaar'];
 
 function entriesForCaseType(caseType: string, entries: KnowledgeEntry[] = ALL_ENTRIES): KnowledgeEntry[] {
   const allowed = CASE_TYPE_TOPICS[caseType] ?? [];
@@ -26,10 +27,13 @@ export function topicsForCase(caseType: string, facts: CaseFacts, description = 
     .filter((v) => v !== undefined && v !== null)
     .join(' ')
     .toLowerCase();
-  const topics: LegalTopic[] = ['bezwaar'];
+  const topics: LegalTopic[] = ['algemeen'];
   if (/parkeer|naheffing/.test(text)) topics.push('parkeerbelasting');
   else if (/cjib|mulder|snelheid|geflitst|flits|door rood|rood licht|verkeer/.test(text)) topics.push('verkeersboete');
   if (/\bwoz\b|woz-|waarde van (mijn|de|het) (huis|woning|appartement)/.test(text)) topics.push('woz');
+  // A Wet Mulder fine goes to administratief beroep, where the Awb
+  // bezwaar articles do not apply.
+  if (!topics.includes('verkeersboete')) topics.push('bezwaar');
   return topics.filter((topic) => allowed.includes(topic));
 }
 
@@ -45,17 +49,13 @@ export function legalSourcesForCase(
   entries: KnowledgeEntry[] = ALL_ENTRIES,
 ): KnowledgeEntry[] {
   const topics = topicsForCase(caseType, facts, description);
-  const specific: LegalTopic[] = topics.filter((t) => t !== 'bezwaar');
+  const specific: LegalTopic[] = topics.filter((t) => !GENERAL_TOPICS.includes(t));
   const rank = (entry: KnowledgeEntry): number => {
     const isSpecific = entry.topics.some((t) => specific.includes(t));
     if (entry.kind === 'procedure') return isSpecific ? 0 : 2;
     return isSpecific ? 1 : 3;
   };
   return entriesForCaseType(caseType, entries)
-    .filter((entry) =>
-      // An entry tied to a specific kind of case only applies to that kind.
-      entry.topics.includes('bezwaar') || entry.topics.some((t) => specific.includes(t)),
-    )
     .filter((entry) => entry.topics.some((t) => topics.includes(t)))
     .sort((a, b) => rank(a) - rank(b))
     .slice(0, MAX_SOURCES_PER_CASE);

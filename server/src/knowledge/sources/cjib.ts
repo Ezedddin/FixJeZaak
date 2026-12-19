@@ -10,14 +10,14 @@ export const PROCEDURE_ENTRIES: KnowledgeEntry[] = [
     id: 'procedure-cjib-termijn',
     kind: 'procedure',
     topics: ['verkeersboete'],
-    explanation: 'Je kunt het beroep instellen tegen elke verkeersboete van het CJIB. De termijn is kort: zonder beroep binnen 6 weken staat de boete vast.',
+    explanation: 'Altijd bij een verkeersboete van het CJIB: het heet administratief beroep (geen bezwaar) en gaat naar de officier van justitie, binnen zes weken.',
     retrievedAt: null,
     verifiedBy: null,
-    title: 'Bezwaartermijn CJIB-verkeersboete',
+    title: 'Beroep tegen een CJIB-verkeersboete',
     text:
-      'Tegen een verkeersboete die via het CJIB is opgelegd (Wet Mulder / WAHV) kun je binnen 6 weken na de dagtekening van de beschikking beroep instellen bij het CJIB.',
-    sourceUrl: 'https://www.cjib.nl/onderwerpen/beroep-aantekenen',
-    sourceName: 'CJIB — Beroep aantekenen',
+      'Tegen een verkeersboete die via het CJIB is opgelegd (Wet Mulder / Wahv) stel je binnen zes weken administratief beroep in bij de officier van justitie (artikel 6 Wahv; termijn: artikel 6:7 Awb). Op de beschikking staat waar je het beroepschrift naartoe stuurt.',
+    sourceUrl: 'https://wetten.overheid.nl/jci1.3:c:BWBR0004581&artikel=6',
+    sourceName: 'Samenvatting FixJeZaak van de Wahv',
   },
   {
     id: 'procedure-cjib-kantonrechter',
@@ -28,9 +28,9 @@ export const PROCEDURE_ENTRIES: KnowledgeEntry[] = [
     verifiedBy: null,
     title: 'Vervolgstap na afwijzing',
     text:
-      'Als het beroep bij het CJIB wordt afgewezen, kun je in beroep gaan bij de kantonrechter. Hier zijn geen extra kosten aan verbonden.',
-    sourceUrl: 'https://www.cjib.nl/onderwerpen/beroep-aantekenen',
-    sourceName: 'CJIB — Beroep aantekenen',
+      'Als de officier van justitie het beroep afwijst, kun je beroep instellen bij de kantonrechter (artikel 9 Wahv). Daarvoor moet je eerst zekerheid stellen: het bedrag van de sanctie, maximaal € 225, plus de administratiekosten (artikel 11 Wahv).',
+    sourceUrl: 'https://wetten.overheid.nl/jci1.3:c:BWBR0004581&artikel=6',
+    sourceName: 'Samenvatting FixJeZaak van de Wahv',
   },
   {
     id: 'procedure-parkeerbelasting-termijn',

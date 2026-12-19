@@ -1,3 +1,85 @@
 import type { KnowledgeEntry } from '../types.js';
 
-export const WAHV_ENTRIES: KnowledgeEntry[] = [];
+/**
+ * Wet administratiefrechtelijke handhaving verkeersvoorschriften (Wahv). Article texts copied verbatim from the official open
+ * data (repository.officiele-overheidspublicaties.nl, version 2026-09-01_0).
+ * Only the leden named in a title are included. The explanation is ours.
+ * Re-check the text when the law changes; a jurist signs off via verifiedBy.
+ */
+export const WAHV_ENTRIES: KnowledgeEntry[] = [
+  {
+    id: "wahv-4",
+    kind: 'wetsartikel',
+    law: "Wet administratiefrechtelijke handhaving verkeersvoorschriften",
+    lawShort: "Wahv",
+    article: "4",
+    title: "Inhoud en bekendmaking van de beschikking (lid 1, 2)",
+    text: "1. De administratieve sanctie wordt opgelegd bij een gedagtekende beschikking. De beschikking bevat een korte omschrijving, onder verwijzing naar de aanduiding in de bijlage, van de gedraging ter zake waarvan zij is gegeven en het voor die gedraging bepaalde bedrag van de administratieve sanctie, de datum en het tijdstip waarop, alsmede de plaats waar de gedraging is geconstateerd. Bij ministeriële regeling worden het model van de beschikking en dat van de aankondiging van de beschikking vastgesteld, of de eisen waaraan het model moet voldoen. 2. De bekendmaking van de beschikking geschiedt binnen vier maanden nadat de gedraging heeft plaatsgevonden, door toezending van de beschikking aan het adres dat betrokkene heeft opgegeven. Indien dat niet mogelijk is en de gedraging heeft plaatsgevonden met of door middel van een motorrijtuig waarvoor een kenteken is opgegeven, dient de bekendmaking van de beschikking binnen vier maanden nadat de naam en het adres van de kentekenhouder van dat motorrijtuig bekend zijn te geschieden, door toezending van de beschikking aan dat adres, met dien verstande dat de bekendmaking van de beschikking geschiedt uiterlijk binnen vijf jaar nadat de gedraging heeft plaatsgevonden. Indien de brief onbestelbaar blijkt te zijn, wordt de beschikking gezonden naar het in de basisregistratie personen vermelde adres, tenzij dit hetzelfde is als hetgeen is opgenomen in het kentekenregister. Indien de brief ook op het in de basisregistratie personen opgenomen adres onbestelbaar blijkt te zijn, wordt de beschikking geacht aan de betrokkene bekend te zijn.",
+    explanation: "Als op de beschikking de omschrijving, datum, tijd of plaats van de gedraging ontbreekt, of als de beschikking later dan vier maanden na de gedraging is verstuurd.",
+    topics: ["verkeersboete"],
+    sourceUrl: "https://wetten.overheid.nl/jci1.3:c:BWBR0004581&artikel=4",
+    sourceName: "wetten.overheid.nl — Wahv, geldend vanaf 2026-09-01",
+    retrievedAt: '2026-12-19',
+    verifiedBy: null,
+  },
+  {
+    id: "wahv-6",
+    kind: 'wetsartikel',
+    law: "Wet administratiefrechtelijke handhaving verkeersvoorschriften",
+    lawShort: "Wahv",
+    article: "6",
+    title: "Administratief beroep bij de officier van justitie",
+    text: "1. Tegen de oplegging van de administratieve sanctie kan degene tot wie de beschikking is gericht, beroep instellen bij de officier van justitie. 2. Onverminderd artikel 6:5 van de Algemene wet bestuursrecht vermeldt het beroepschrift de geboortedatum, de geboorteplaats en het geboortejaar van degene die het beroep heeft ingesteld, het nummer van zijn bankrekening, indien degene die heeft, en het nummer van de beschikking, bedoeld in artikel 4, vierde lid.",
+    explanation: "Altijd bij een verkeersboete (Wet Mulder): je stelt beroep in bij de officier van justitie, niet \"bezwaar\". Het beroepschrift vermeldt ook geboortedatum en -plaats, bankrekeningnummer en het beschikkingsnummer.",
+    topics: ["verkeersboete"],
+    sourceUrl: "https://wetten.overheid.nl/jci1.3:c:BWBR0004581&artikel=6",
+    sourceName: "wetten.overheid.nl — Wahv, geldend vanaf 2026-09-01",
+    retrievedAt: '2026-12-19',
+    verifiedBy: null,
+  },
+  {
+    id: "wahv-8",
+    kind: 'wetsartikel',
+    law: "Wet administratiefrechtelijke handhaving verkeersvoorschriften",
+    lawShort: "Wahv",
+    article: "8",
+    title: "Kentekenhouder was niet de bestuurder",
+    text: "De officier van justitie vernietigt de beschikking indien, in het geval van artikel 5 onderscheidenlijk artikel 5a, degene op wiens naam het kenteken in het kentekenregister is ingeschreven: a. aannemelijk maakt dat tegen zijn wil door een ander van het motorrijtuig onderscheidenlijk de aanhangwagen gebruik is gemaakt en dat hij dit gebruik redelijkerwijs niet heeft kunnen voorkomen, b. een voor een termijn van ten hoogste drie maanden schriftelijk bedrijfsmatig aangegane huurovereenkomst overlegt waaruit blijkt wie ten tijde van de gedraging de huurder van het motorrijtuig onderscheidenlijk de aanhangwagen was, dan wel c. een vrijwaringsbewijs, bedoeld in artikel 1, onderdeel i, van het Kentekenreglement, of een verklaring als bedoeld in de artikelen 31 tot en met 33 van het Kentekenreglement, overlegt waaruit blijkt dat hij ten tijde van de gedraging geen eigenaar of houder meer was van het betrokken motorrijtuig onderscheidenlijk de betrokken aanhangwagen. In de onder a, b en c bedoelde gevallen is de officier van justitie bevoegd tot het opleggen van een administratieve sanctie aan degene die de gedraging heeft verricht of aan degene die de huurder van het motorrijtuig onderscheidenlijk de aanhangwagen was, dan wel aan degene aan wie het motorrijtuig onderscheidenlijk de aanhangwagen werd overgedragen. De artikelen 4, 6 en 7 zijn alsdan van overeenkomstige toepassing, met dien verstande dat de beschikking uiterlijk binnen acht maanden nadat de gedraging heeft plaatsgevonden wordt bekendgemaakt.",
+    explanation: "Als de auto tegen de wil van de kentekenhouder is gebruikt, kort bedrijfsmatig verhuurd was, of al was verkocht (vrijwaringsbewijs).",
+    topics: ["verkeersboete"],
+    sourceUrl: "https://wetten.overheid.nl/jci1.3:c:BWBR0004581&artikel=8",
+    sourceName: "wetten.overheid.nl — Wahv, geldend vanaf 2026-09-01",
+    retrievedAt: '2026-12-19',
+    verifiedBy: null,
+  },
+  {
+    id: "wahv-9",
+    kind: 'wetsartikel',
+    law: "Wet administratiefrechtelijke handhaving verkeersvoorschriften",
+    lawShort: "Wahv",
+    article: "9",
+    title: "Beroep bij de kantonrechter (lid 1, 2)",
+    text: "1. Tegen de beslissing van de officier van justitie kan degene die administratief beroep heeft ingesteld, beroep instellen bij de rechtbank; het beroep wordt behandeld en beslist door de kantonrechter. In afwijking van artikel 6:4, derde lid, van de Algemene wet bestuursrecht, wordt het beroepschrift ingediend bij de officier van justitie die ingevolge artikel 6, eerste lid, op het administratief beroep heeft beslist. Hoofdstuk 8 van de Algemene wet bestuursrecht is niet van toepassing. 2. Het beroep kan worden ingesteld ter zake dat: a. de gedraging niet is verricht of dat, buiten het geval van artikel 5, degene tot wie de beschikking is gericht, de gestelde gedraging niet heeft verricht; b. de officier van justitie had moeten beslissen dat de omstandigheden waaronder de gedraging heeft plaatsgevonden, het opleggen van een administratieve sanctie niet billijken dan wel dat hij, gelet op de omstandigheden waarin de betrokkene verkeert, een lager bedrag van de administratieve sanctie had moeten vaststellen; c. de officier van justitie ten onrechte de beschikking niet op grond van artikel 8 heeft vernietigd.",
+    explanation: "Als de officier van justitie het beroep afwijst: de volgende stap is de kantonrechter, met de gronden uit het tweede lid.",
+    topics: ["verkeersboete"],
+    sourceUrl: "https://wetten.overheid.nl/jci1.3:c:BWBR0004581&artikel=9",
+    sourceName: "wetten.overheid.nl — Wahv, geldend vanaf 2026-09-01",
+    retrievedAt: '2026-12-19',
+    verifiedBy: null,
+  },
+  {
+    id: "wahv-11",
+    kind: 'wetsartikel',
+    law: "Wet administratiefrechtelijke handhaving verkeersvoorschriften",
+    lawShort: "Wahv",
+    article: "11",
+    title: "Zekerheidstelling voor de kantonrechter (lid 1, 2, 4)",
+    text: "1. Het beroepschrift en de op de zaak betrekking hebbende stukken worden door de officier van justitie aan de rechtbank ter kennis gebracht binnen zes weken nadat de indiener zekerheid heeft gesteld voor de betaling van de sanctie en de administratiekosten, dan wel nadat de termijn daarvoor is verstreken. 2. Indien de administratieve sanctie ten minste € 225 bedraagt, dient zekerheid te worden gesteld voor de betaling van € 225 en de administratiekosten. Voor personen die ten tijde van de gedraging nog geen 16 jaar oud waren, geldt de helft van de in de eerste volzin genoemde bedragen. 4. De zekerheid wordt door de indiener gesteld bij Onze Minister, hetzij op de door Onze Minister voorgeschreven wijze, hetzij anderszins door overboeking op de rekening van Onze Minister. De officier van justitie wijst de indiener van het beroepschrift na de ontvangst ervan op de verplichting tot zekerheidstelling en deelt hem mee dat de zekerheidstelling dient te geschieden binnen twee weken na de dag van verzending van zijn mededeling. Indien de zekerheidstelling niet binnen deze termijn is geschied, wordt het beroep door de kantonrechter niet-ontvankelijk verklaard, tenzij redelijkerwijs niet kan worden geoordeeld dat de indiener in verzuim is geweest.",
+    explanation: "Bij beroep bij de kantonrechter: de gebruiker moet eerst zekerheid stellen (maximaal € 225 plus administratiekosten), anders wordt het beroep niet behandeld.",
+    topics: ["verkeersboete"],
+    sourceUrl: "https://wetten.overheid.nl/jci1.3:c:BWBR0004581&artikel=11",
+    sourceName: "wetten.overheid.nl — Wahv, geldend vanaf 2026-09-01",
+    retrievedAt: '2026-12-19',
+    verifiedBy: null,
+  },
+];

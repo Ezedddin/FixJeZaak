@@ -4,7 +4,8 @@
  * is in here; generateDocument checks its letter against these entries.
  */
 export type LegalTopic =
-  | 'bezwaar' // the objection procedure in general (Awb)
+  | 'algemeen' // Awb rules for every decision and every bezwaar or beroep
+  | 'bezwaar' // Awb rules for the bezwaar procedure only (not Wahv administratief beroep)
   | 'verkeersboete' // Wet Mulder fines via the CJIB
   | 'parkeerbelasting' // municipal parking tax / naheffingsaanslag
   | 'woz'; // WOZ value of a home
