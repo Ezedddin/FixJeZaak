@@ -10,6 +10,7 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,7 +29,7 @@ export default function OnboardingScreen() {
   const login = useAuthStore((state) => state.login);
   const hasSeenPermissionsIntro = useSettingsStore((state) => state.hasSeenPermissionsIntro);
   const [index, setIndex] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const isLast = index === onboardingSlides.length - 1;
 

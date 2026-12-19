@@ -10,6 +10,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 
 import { ChatBubble } from '@/components/chat';
@@ -29,7 +30,7 @@ export default function NewCaseIntakeScreen() {
   const addCase = useCasesStore((state) => state.addCase);
   const patchCase = useCasesStore((state) => state.patchCase);
   const intake = useIntakeStore();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const [initializing, setInitializing] = useState(true);
   const [processing, setProcessing] = useState(false);

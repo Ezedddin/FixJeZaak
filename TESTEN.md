@@ -16,7 +16,15 @@ Je hebt twee tunnels nodig:
 - **cloudflared** (de tunnel voor de backend, geen account nodig):
   - Mac: `brew install cloudflared`
   - Windows: `winget install --id Cloudflare.cloudflared`
-- **@expo/ngrok** (de tunnel voor Expo): `npm i -g @expo/ngrok`
+- **Een (gratis) Expo-account** voor de tunnel van Expo. Maak er een op
+  [expo.dev/signup](https://expo.dev/signup) en log in op je computer:
+
+  ```bash
+  npx expo login
+  ```
+
+  Sinds SDK 58 gebruikt Expo een eigen tunnel waarvoor je ingelogd moet zijn;
+  `@expo/ngrok` is niet meer nodig.
 
 ## Elke keer dat je wilt laten testen
 
@@ -61,18 +69,17 @@ laat de tester de app helemaal herladen.
 
 ## Wat de tester moet doen
 
-De app gebruikt **Expo SDK 57**. De Expo Go-app in de App Store en Play Store
-ondersteunt alleen de nieuwste SDK (nu SDK 58), dus die opent dit project niet.
+De app gebruikt **Expo SDK 58**, dezelfde versie als de Expo Go-app in de App
+Store en Play Store.
 
-- **Android:** ga op de telefoon naar [expo.dev/go](https://expo.dev/go), kies
-  **SDK 57** en Android, en installeer die versie van Expo Go. Open daarna de
-  link of scan de QR-code in Expo Go.
-- **iPhone:** dit werkt nu niet zonder extra stappen. Een iPhone kan alleen een
-  oudere Expo Go krijgen via TestFlight (`eas go`, daarvoor is een Apple
-  Developer-account nodig), en Expo Go op een iPhone opent een project van een
-  ontwikkelserver alleen als Expo Go en jouw computer op **hetzelfde
-  Expo-account** zijn ingelogd. Voor iPhone-testers is een eigen testversie
-  (EAS Build met TestFlight) de betere weg.
+- **Android:** installeer **Expo Go** uit de Play Store, open het en scan de
+  QR-code (of open de `exp://…`-link).
+- **iPhone:** installeer **Expo Go** uit de App Store. Een iPhone opent een
+  project van een ontwikkelserver alleen als Expo Go op **hetzelfde
+  Expo-account** is ingelogd als jouw computer (`npx expo login`). De tester
+  moet dan in Expo Go met jouw account inloggen. Doe dat alleen bij iemand die
+  je vertrouwt; voor andere iPhone-testers is een eigen testversie (EAS Build
+  met TestFlight) de betere weg.
 
 ## Wat werkt in Expo Go en wat niet
 
