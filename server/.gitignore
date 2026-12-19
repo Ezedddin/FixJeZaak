@@ -7,3 +7,6 @@ prisma/test.db
 prisma/test.db-journal
 uploads/*
 !uploads/.gitkeep
+prisma/compare.db
+prisma/compare.db-journal
+scripts/output/
