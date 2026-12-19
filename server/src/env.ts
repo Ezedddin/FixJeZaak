@@ -15,11 +15,26 @@ export const env = {
   // going live, e.g. MANDATE_AGENT_DETAILS="KvK 12345678, Straat 1, 1000 AA Amsterdam".
   mandateAgentName: process.env.MANDATE_AGENT_NAME || 'FixJeZaak',
   mandateAgentDetails: process.env.MANDATE_AGENT_DETAILS ?? '',
+  // E-mail to the juristen via Resend (https://resend.com). Without a key
+  // nothing is e-mailed; requests are still stored.
+  resendApiKey: process.env.RESEND_API_KEY ?? '',
+  // Must be an address on a domain verified in Resend.
+  mailFrom: process.env.MAIL_FROM ?? '',
+  // Who gets which e-mail: "jurist_hasan=hasan@x.nl,jurist_ezeddin=ezeddin@x.nl".
+  // Filing requests go to all of them; a booking goes to the chosen jurist.
+  juristEmails: process.env.JURIST_EMAILS ?? '',
 };
 
 if (!env.anthropicApiKey) {
   // eslint-disable-next-line no-console
   console.warn(
     '[env] ANTHROPIC_API_KEY is not set — agent endpoints will return a clear error until it is configured.',
+  );
+}
+
+if (!env.resendApiKey || !env.mailFrom || !env.juristEmails) {
+  // eslint-disable-next-line no-console
+  console.warn(
+    '[env] RESEND_API_KEY, MAIL_FROM or JURIST_EMAILS is not set — juristen are not e-mailed about new requests.',
   );
 }

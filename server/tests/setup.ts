@@ -7,3 +7,7 @@ process.env.DATABASE_URL = 'file:./test.db';
 process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
 process.env.ANTHROPIC_MODEL = 'claude-sonnet-5';
 process.env.CORS_ORIGIN = '*';
+// Never send real e-mail from tests, even if a developer's .env has a key.
+process.env.RESEND_API_KEY = '';
+process.env.MAIL_FROM = '';
+process.env.JURIST_EMAILS = '';

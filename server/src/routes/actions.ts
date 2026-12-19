@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { validateBody } from '../middleware/validate.js';
 import { toJson } from '../utils/json.js';
+import { notifySubmissionRequested } from '../notify/juristNotifications.js';
 import { findActiveMandate } from './mandates.js';
 
 export const actionsRouter = Router();
@@ -84,6 +85,8 @@ actionsRouter.post('/:caseId/actions/:actionId/request-submission', async (req, 
         payload: toJson({ ...payload, mandateId: mandate.id, submissionRequestedAt: new Date().toISOString() }),
       },
     });
+    // Sent in the background: the request is stored either way.
+    void notifySubmissionRequested(updated, mandate);
     res.json({ action: updated });
   } catch (error) {
     next(error);
