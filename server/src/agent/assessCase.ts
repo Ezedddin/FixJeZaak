@@ -4,6 +4,7 @@ import { formatSourcesForPrompt, legalSourcesForCase, toKnowledgeResult } from '
 import { runRules } from '../rules/engine.js';
 import type { CaseFacts, KnowledgeResult, RuleResult } from '../types.js';
 import { callClaudeJSON } from './claudeClient.js';
+import { factsForPrompt } from './factsText.js';
 
 const STRENGTHS = ['sterk', 'redelijk', 'zwak', 'onvoldoende_informatie'] as const;
 
@@ -20,14 +21,6 @@ export type CaseAssessment = z.infer<typeof assessmentSchema> & {
   ruleFlags: RuleResult[];
   sources: KnowledgeResult[];
 };
-
-function describeFacts(facts: CaseFacts): string {
-  const entries = Object.entries(facts);
-  if (entries.length === 0) return 'geen';
-  return entries
-    .map(([key, fact]) => `${key}: ${fact.value} (bron: ${fact.source}${fact.needsConfirmation ? ', nog niet bevestigd' : ''})`)
-    .join('\n');
-}
 
 /**
  * Case-strength assessment, grounded in the stored facts, the deterministic
@@ -50,17 +43,21 @@ export async function assessCase(
   const raw = await callClaudeJSON<unknown>({
     tier: 'quality',
     system: `Je bent de juridisch analist van FixJeZaak. Je geeft een nuchtere inschatting van hoe sterk een bezwaar lijkt, UITSLUITEND op basis van de meegegeven feiten, regel-uitkomsten en kennisbronnen.
-- Noem in "inFavor" en "potentialIssues" alleen punten die direct volgen uit de feiten, de regel-uitkomsten of het verhaal van de gebruiker. Verzin geen feiten, wetsartikelen of bezwaargronden. Een wetsartikel noem je alleen als het in de kennisbronnen staat, met de aanduiding tussen de blokhaken.
+- Noem in "inFavor" en "potentialIssues" alleen punten die direct volgen uit de feiten, de regel-uitkomsten of het verhaal van de gebruiker. Verzin geen feiten, wetsartikelen of bezwaargronden. Een wetsartikel noem je alleen als het in de kennisbronnen staat, zonder blokhaken in de lopende tekst (bijvoorbeeld "artikel 9 Wahv"), en je geeft de inhoud alleen weer zoals het er letterlijk staat.
+- Ga niet uit van een soort bewijs dat de gebruiker niet heeft genoemd.
+- Lees een artikel niet zo dat het de gebruiker benadeelt als het dat niet letterlijk zegt.
+- Is de uiterste datum voor bezwaar of beroep verstreken ten opzichte van de datum van vandaag, noem dat dan in "potentialIssues".
 - Als er regel-uitkomsten met severity "error" zijn of cruciale gegevens ontbreken, is de strength "onvoldoende_informatie".
 - Gebruik geen percentages en geef geen garanties over de uitkomst.
 - "advice" is één korte aanbevolen vervolgstap.
 Antwoord als JSON: {"strength": ${STRENGTHS.map((s) => `"${s}"`).join(' | ')}, "summary": string, "inFavor": string[], "potentialIssues": string[], "counterArgument": string, "advice": string}.`,
     content: `Zaaktype: ${kase.caseType}
 Verhaal van de gebruiker: ${input.description?.trim() || 'niet opgegeven'}
-Heeft de gebruiker aanvullend bewijs (bijv. betalingsbewijs): ${input.hasEvidence ? 'ja' : 'nee'}
+Heeft de gebruiker aanvullend bewijs: ${input.hasEvidence ? 'ja (soort bewijs niet bekend)' : 'nee'}
+Datum vandaag: ${new Date().toISOString().slice(0, 10)}
 
 Feiten van de zaak:
-${describeFacts(facts)}
+${factsForPrompt(facts, { markUnconfirmed: true })}
 
 Regel-uitkomsten:
 ${ruleFlags.length > 0 ? ruleFlags.map((r) => `- [${r.severity}] ${r.message}`).join('\n') : 'geen bevindingen'}

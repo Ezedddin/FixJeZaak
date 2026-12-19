@@ -152,6 +152,15 @@ describe('model tiers', () => {
     expect(String(content)).toContain(`Verweer van de gebruiker (de kern van de brief):\n${story}`);
     expect(String(content)).toContain('Heeft de gebruiker aanvullend bewijs: ja');
     expect(String(request.system)).toMatch(/Schrijf nooit iets dat de overtreding erkent/);
+    // Facts carry Dutch labels that mark them as the authority's claim.
+    expect(String(content)).toContain('Toegestane snelheid volgens de instantie (km/u): 100');
+    expect(String(content)).not.toMatch(/^allowed_speed:/m);
+
+    // The assessment prompt must not suggest a kind of evidence.
+    const assessmentRequest = createSpy.mock.calls[0][0] as unknown as Record<string, unknown>;
+    const assessmentContent = String((assessmentRequest.messages as { content: string }[])[0].content);
+    expect(assessmentContent).not.toContain('betalingsbewijs');
+    expect(assessmentContent).toContain('soort bewijs niet bekend');
   });
 });
 

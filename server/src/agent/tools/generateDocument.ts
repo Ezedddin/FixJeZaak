@@ -4,6 +4,7 @@ import { runRules } from '../../rules/engine.js';
 import type { CaseFacts } from '../../types.js';
 import { createPendingAction } from '../actions.js';
 import { callClaudeJSON } from '../claudeClient.js';
+import { factsForPrompt } from '../factsText.js';
 import {
   citationLabel,
   findUnsupportedCitations,
@@ -22,12 +23,6 @@ type Input = z.infer<typeof schema>;
 const letterSchema = z.object({
   paragraphs: z.array(z.string().trim().min(1).max(4000)).min(1).max(40),
 });
-
-function factsToText(facts: CaseFacts): string {
-  return Object.entries(facts)
-    .map(([key, fact]) => `${key}: ${fact.value} (bron: ${fact.source})`)
-    .join('\n');
-}
 
 export const generateDocumentTool: ToolDefinition<Input> = {
   name: 'generate_document',
@@ -87,15 +82,18 @@ Opbouw:
 
 Strikte regels:
 - De gegevens uit het besluit zijn de STELLING VAN DE INSTANTIE, geen vaststaand feit. Schrijf "volgens de beschikking" of "de beschikking gaat uit van". Presenteer wat de gebruiker betwist (bijvoorbeeld de geldende maximumsnelheid) NOOIT als feit.
-- Schrijf nooit iets dat de overtreding erkent, bevestigt of verzwaart, zoals "ook de gecorrigeerde snelheid ligt boven de toegestane snelheid" of "op dit traject geldt 100 km/u". Vraag niet om "heroverweging van het bedrag" als dat kan leiden tot een hoger bedrag.
+- Schrijf nooit iets dat de overtreding erkent, bevestigt of verzwaart, zoals "ook de gecorrigeerde snelheid ligt boven de toegestane snelheid", "op dit traject geldt 100 km/u" of "ik begrijp dat dit de vaststelling niet ongeldig maakt". Geen toegevingen, ook niet gedeeltelijk of uit beleefdheid. Vraag niet om "heroverweging van het bedrag" als dat kan leiden tot een hoger bedrag.
 - Voeg geen eigen feiten toe en verzin geen verweer dat de gebruiker niet heeft gevoerd. Heeft de gebruiker geen verweer gegeven, baseer de brief dan op het ontbreken van onderbouwing en het verzoek om de stukken, zonder iets toe te geven.
+- Noem een datum alleen met de omschrijving die erbij staat. Noem een datum niet de "dagtekening" van het besluit als dat er niet bij staat.
 - Verzin geen wetsartikelen of bezwaargronden die niet in de meegegeven kennis staan.
-- Verwijs naar een wetsartikel uit de kennisbronnen wanneer het een argument van de gebruiker ondersteunt, met de aanduiding zoals tussen de blokhaken staat (bijvoorbeeld "artikel 6:5 Awb"). Noem een artikel alleen als het past bij de feiten; noem nooit een artikel dat niet in de kennisbronnen staat.
+- Verwijs naar een wetsartikel uit de kennisbronnen alleen wanneer het een argument van de gebruiker of het verzoek om stukken inhoudelijk ondersteunt. Schrijf de verwijzing gewoon in de lopende tekst ZONDER blokhaken, bijvoorbeeld "op grond van artikel 7:2 Awb". Gebruik de wet-afkorting zoals in de kennisbronnen. Noem nooit een artikel dat niet in de kennisbronnen staat.
+- Geef de inhoud van een artikel alleen weer zoals het er letterlijk staat. Rek de betekenis niet op en schrijf een artikel niet iets toe wat er niet in staat (zoals een regel over betalen via een app als die er niet letterlijk in staat).
+- Schrijf geen zinnen over de brief zelf met een wetsartikel erbij (zoals "dit beroepschrift bevat de gronden als bedoeld in artikel 6:5 Awb"). Vormvereisten vul je in door ze te doen, niet door ze te benoemen.
 - Gebruik de naam van de procedure (bezwaar of administratief beroep) en de instantie zoals de kennisbronnen die noemen.
 - Als er geen relevante kennisbron is meegegeven, noem dan geen specifieke wettelijke grondslag; vraag om vernietiging op grond van het verweer en de feitelijke onjuistheid.
-- Gebruik [naam], [adres] en [datum] als invulvelden voor persoonsgegevens.
+- Invulvelden voor gegevens die je niet hebt: [naam], [adres], [postcode en woonplaats], [geboortedatum], [kenteken], [bankrekeningnummer], [datum] en [handtekening]. Gebruik voor elk gegeven het invulveld met de juiste naam; gebruik nooit [naam] voor iets anders dan de naam.
 Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.`,
-        content: `Gegevens uit het besluit (stelling van de instantie):\n${factsToText(facts)}\n\nVerweer van de gebruiker (de kern van de brief):\n${
+        content: `Gegevens uit het besluit (stelling van de instantie):\n${factsForPrompt(facts)}\n\nVerweer van de gebruiker (de kern van de brief):\n${
           kase.userStatement?.trim() || 'De gebruiker heeft geen eigen verweer opgegeven.'
         }\n\nHeeft de gebruiker aanvullend bewijs: ${
           kase.hasEvidence === true ? 'ja' : kase.hasEvidence === false ? 'nee' : 'onbekend'
