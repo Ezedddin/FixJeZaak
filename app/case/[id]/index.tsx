@@ -12,6 +12,7 @@ import { mandateService } from '@/services/mandateService';
 import { useCasesStore, selectCaseById } from '@/store/casesStore';
 import { caseStatusMeta } from '@/utils/caseStatus';
 import { formatDate } from '@/utils/format';
+import { letterText } from '@/utils/letter';
 
 export default function CaseDashboardScreen() {
   const router = useRouter();
@@ -101,12 +102,7 @@ export default function CaseDashboardScreen() {
                 label="Deel je bezwaar"
                 onPress={() => {
                   const doc = legalCase.generatedDocument!;
-                  const header = [`Aan: ${doc.recipient}`, `Betreft: ${doc.subject}`];
-                  if (doc.reference) header.push(`Kenmerk: ${doc.reference}`);
-                  void Share.share({
-                    title: doc.subject,
-                    message: [header.join('\n'), ...doc.paragraphs].join('\n\n'),
-                  }).catch(() => undefined);
+                  void Share.share({ title: doc.subject, message: letterText(doc) }).catch(() => undefined);
                 }}
               />
               <Button

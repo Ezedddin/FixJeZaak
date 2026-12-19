@@ -5,6 +5,7 @@ import type { CaseFacts } from '../../types.js';
 import { createPendingAction } from '../actions.js';
 import { callClaudeJSON } from '../claudeClient.js';
 import { deadlineForPrompt, deadlineStatus, factsForPrompt } from '../factsText.js';
+import { buildLetter, procedureForCase, procedureLabel } from '../letterFrame.js';
 import {
   citationLabel,
   findUnsupportedCitations,
@@ -67,12 +68,15 @@ export const generateDocumentTool: ToolDefinition<Input> = {
 
     const authority = (facts.authority?.value as string) ?? 'de instantie';
     const sources = legalSourcesForCase(kase.caseType, facts, kase.userStatement ?? '');
+    const procedure = procedureForCase(kase.caseType, facts, kase.userStatement ?? '');
 
-    let paragraphs: string[];
+    let body: string[];
     try {
       const raw = await callClaudeJSON<unknown>({
         tier: 'quality',
-        system: `Je schrijft een formeel, feitelijk Nederlands bezwaar- of beroepschrift namens de gebruiker. Het doel is dat het besluit wordt vernietigd of verlaagd. Gebruik UITSLUITEND de gegeven feiten, het verweer van de gebruiker en de kennisbronnen.
+        system: `Je schrijft de kern van een formeel, feitelijk Nederlands bezwaar- of beroepschrift namens de gebruiker. Het doel is dat het besluit wordt vernietigd of verlaagd. Gebruik UITSLUITEND de gegeven feiten, het verweer van de gebruiker en de kennisbronnen.
+
+De briefkop en het slot worden automatisch toegevoegd. Schrijf daarom ALLEEN de alinea's van de brief zelf: begin met de alinea "Hierbij stel ik ... in" en eindig met je verzoek. Schrijf geen afzender, adres, plaats en datum, "Aan", "Betreft", kenmerkregel, aanhef ("Geachte ..."), groet, handtekening of lijst van bijlagen.
 
 Opbouw:
 1. Benoem het besluit (instantie, kenmerk, datum, bedrag) en dat je er bezwaar of beroep tegen instelt.
@@ -92,8 +96,9 @@ Strikte regels:
 - Gebruik de naam van de procedure (bezwaar of administratief beroep) en de instantie zoals de kennisbronnen die noemen.
 - Als er geen relevante kennisbron is meegegeven, noem dan geen specifieke wettelijke grondslag; vraag om vernietiging op grond van het verweer en de feitelijke onjuistheid.
 - Is de termijn verstreken of mogelijk verstreken, voeg dan direct na de eerste alinea een alinea toe die begint met "[alleen opnemen als de termijn verstreken is]". Vraag daarin de instantie het bezwaar of beroep toch te behandelen omdat de indiener redelijkerwijs niet in verzuim is geweest, verwijs naar artikel 6:11 Awb als dat in de kennisbronnen staat, en gebruik [reden te late indiening] als invulveld. Verzin zelf geen reden. Loopt de termijn nog, schrijf dan niets over de termijn.
-- Invulvelden voor gegevens die je niet hebt: [naam], [adres], [postcode en woonplaats], [geboortedatum], [geboorteplaats], [kenteken], [bankrekeningnummer], [datum] en [handtekening]. Gebruik voor elk gegeven het invulveld met de juiste naam; gebruik nooit [naam] voor iets anders dan de naam.
-Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.`,
+- Heb je in de tekst een gegeven nodig dat je niet hebt, gebruik dan een invulveld met de juiste naam, zoals [kenteken]. Gebruik nooit [naam] voor iets anders dan de naam.
+- Verwijs naar bewijs met "[bijlage: korte omschrijving]" op de plek in de tekst waar het hoort; de kopie van het besluit wordt automatisch als bijlage toegevoegd.
+Antwoord als JSON: {"paragraphs": string[]} — elke alinea van de kern een apart element.`,
         content: `Gegevens uit het besluit (stelling van de instantie):\n${factsForPrompt(facts)}\n\nVerweer van de gebruiker (de kern van de brief):\n${
           kase.userStatement?.trim() || 'De gebruiker heeft geen eigen verweer opgegeven.'
         }\n\nHeeft de gebruiker aanvullend bewijs: ${
@@ -102,14 +107,17 @@ Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.`,
           sources.length > 0
             ? formatSourcesForPrompt(sources)
             : 'Geen relevante kennisbron gevonden — noem geen specifieke wettelijke termijn of grondslag.'
-        }\n\nSchrijf het bezwaar- of beroepschrift als losse alinea's.`,
+        }\n\nProcedure: ${procedureLabel(procedure)}.\n\nSchrijf de kern van het ${
+          procedure === 'administratief_beroep' ? 'beroepschrift' : 'bezwaarschrift'
+        } als losse alinea's.`,
         maxTokens: 1200,
       });
-      paragraphs = letterSchema.parse(raw).paragraphs;
+      body = letterSchema.parse(raw).paragraphs;
     } catch (error) {
       return { generated: false, reason: 'generation_failed', message: (error as Error).message };
     }
 
+    const { paragraphs, attachments } = buildLetter({ procedure, facts, body });
     const knowledge = sources.map(toKnowledgeResult);
     // Articles the letter mentions that it was not given: the jurist sees
     // these as a warning before filing.
@@ -131,6 +139,8 @@ Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.`,
       citedArticles,
       citationWarnings,
       deadline: deadlineStatus(facts),
+      procedure,
+      attachments,
     });
 
     return { generated: true, actionId: action.id, paragraphs, sources: knowledge, citationWarnings };

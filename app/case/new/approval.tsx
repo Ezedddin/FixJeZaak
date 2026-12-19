@@ -9,13 +9,7 @@ import { caseService } from '@/services/caseService';
 import { mandateService } from '@/services/mandateService';
 import { selectCaseById, useCasesStore } from '@/store/casesStore';
 import { useIntakeStore } from '@/store/intakeStore';
-import type { GeneratedLegalDocument } from '@/types';
-
-function letterText(doc: GeneratedLegalDocument): string {
-  const header = [`Aan: ${doc.recipient}`, `Betreft: ${doc.subject}`];
-  if (doc.reference) header.push(`Kenmerk: ${doc.reference}`);
-  return [header.join('\n'), ...doc.paragraphs].join('\n\n');
-}
+import { letterText } from '@/utils/letter';
 
 export default function FinalApprovalScreen() {
   const router = useRouter();
