@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight, FileSignature, FileText, MessageCircle } from 'lucide-react-native';
+import { ChevronRight, FileSignature, FileText, Mail, MessageCircle } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
@@ -7,7 +7,7 @@ import { CaseTimeline } from '@/components/case';
 import { BottomSheet, Button, DeadlineBadge, ScreenHeader, StatusBadge } from '@/components/ui';
 import { DocumentCard } from '@/components/document/DocumentCard';
 import { colors, radius, shadow, spacing, typography } from '@/constants/theme';
-import { syncFilingStatus } from '@/services/filingSync';
+import { needsFilingSync, syncFilingStatus } from '@/services/filingSync';
 import { mandateService } from '@/services/mandateService';
 import { useCasesStore, selectCaseById } from '@/store/casesStore';
 import { caseStatusMeta } from '@/utils/caseStatus';
@@ -23,7 +23,7 @@ export default function CaseDashboardScreen() {
   const [docsSheetVisible, setDocsSheetVisible] = useState(false);
   const [filing, setFiling] = useState(false);
   const [filingError, setFilingError] = useState<string | null>(null);
-  const awaitingFiling = Boolean(legalCase?.filingRequestedAt) && legalCase?.status === 'ready_to_submit';
+  const awaitingFiling = legalCase ? needsFilingSync(legalCase) : false;
 
   useEffect(() => {
     if (awaitingFiling) void syncFilingStatus();
@@ -129,6 +129,26 @@ export default function CaseDashboardScreen() {
                 {legalCase.mandate
                   ? `Actief sinds ${formatDate(legalCase.mandate.signedAt)}`
                   : 'Laat FixJeZaak namens jou optreden'}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.textTertiary} />
+          </Pressable>
+        ) : null}
+
+        {legalCase.responses?.length && legalCase.status !== 'response_received' ? (
+          <Pressable
+            style={styles.mandateRow}
+            onPress={() => router.push({ pathname: '/case/[id]/response', params: { id: legalCase.id } })}
+            accessibilityRole="button"
+          >
+            <View style={styles.quickActionIcon}>
+              <Mail size={18} color={colors.primary} strokeWidth={2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.mandateTitle}>Reacties van de instantie</Text>
+              <Text style={styles.mandateSubtitle}>
+                {legalCase.responses.length === 1 ? '1 reactie' : `${legalCase.responses.length} reacties`} · laatste op{' '}
+                {formatDate(legalCase.responses[legalCase.responses.length - 1].receivedAt)}
               </Text>
             </View>
             <ChevronRight size={18} color={colors.textTertiary} />

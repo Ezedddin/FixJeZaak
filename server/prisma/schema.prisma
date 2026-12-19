@@ -40,6 +40,7 @@ model Case {
   documents Document[]
   actions   Action[]
   mandates  Mandate[]
+  responses AuthorityResponse[]
 }
 
 model Message {
@@ -125,6 +126,33 @@ model Mandate {
   signedIp      String?
   signedAgent   String?
   revokedAt     DateTime?
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+}
+
+// A letter from the authority (e.g. the CJIB) about an objection FixJeZaak
+// filed under a mandate. Entered by a jurist on the juristen website; the
+// app picks it up and shows it to the user. The scanned letter is optional.
+model AuthorityResponse {
+  id          String   @id @default(cuid())
+  caseId      String
+  actionId    String
+  // "ontvangstbevestiging" | "verzoek_om_informatie" | "uitstel" | "beslissing"
+  kind        String
+  // Only for kind "beslissing": "gegrond" | "deels_gegrond" | "ongegrond"
+  outcome     String?
+  summary     String // plain-language explanation for the user
+  nextSteps   Json? // string[] — what the user can do now
+  amountSaved Float? // euros, for a (partly) successful decision
+  receivedAt  DateTime // date on / of receipt of the letter
+  fileName    String?
+  fileMime    String?
+  storagePath String?
+  juristId    String
+  juristName  String
+  createdAt   DateTime @default(now())
 
   case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
 

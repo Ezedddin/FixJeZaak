@@ -9,7 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/theme';
-import { syncFilingStatus } from '@/services/filingSync';
+import { needsFilingSync, syncFilingStatus } from '@/services/filingSync';
 import { configureNotifications, syncDeadlineReminders } from '@/services/reminderService';
 import { useCasesStore } from '@/store/casesStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -31,9 +31,9 @@ function DeadlineReminderSync() {
 
 const FILING_POLL_MS = 2 * 60 * 1000;
 
-/** Picks up objections a jurist filed: at start, on return to the app, and every few minutes. */
+/** Picks up filed objections and responses from the authority: at start, on return to the app, and every few minutes. */
 function FilingStatusSync() {
-  const hasPending = useCasesStore((state) => state.cases.some((c) => Boolean(c.filingRequestedAt) && c.status === 'ready_to_submit'));
+  const hasPending = useCasesStore((state) => state.cases.some(needsFilingSync));
 
   useEffect(() => {
     if (!hasPending) return;

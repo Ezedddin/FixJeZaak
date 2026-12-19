@@ -2,6 +2,7 @@ import type { Analysis, RecommendedAction } from './analysis';
 import type { Evidence } from './evidence';
 import type { GeneratedLegalDocument, LegalDocument } from './document';
 import type { CaseMandate } from './mandate';
+import type { CaseResponse } from './response';
 
 export type CaseCategory =
   | 'boete'
@@ -76,4 +77,6 @@ export interface LegalCase {
   mandate?: CaseMandate;
   /** When the user asked FixJeZaak to file the approved letter for them. */
   filingRequestedAt?: string;
+  /** Letters from the authority about the filed objection, oldest first. */
+  responses?: CaseResponse[];
 }

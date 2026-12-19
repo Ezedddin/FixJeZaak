@@ -7,6 +7,7 @@ import { adminRouter } from './routes/admin.js';
 import { assessmentRouter } from './routes/assessment.js';
 import { bookingsRouter } from './routes/bookings.js';
 import { mandatesRouter } from './routes/mandates.js';
+import { responsesRouter } from './routes/responses.js';
 import { casesRouter } from './routes/cases.js';
 import { chatRouter } from './routes/chat.js';
 import { documentsRouter } from './routes/documents.js';
@@ -33,6 +34,7 @@ app.use('/intake', intakeRouter);
 app.use('/tools', toolsRouter);
 app.use('/', bookingsRouter);
 app.use('/', mandatesRouter);
+app.use('/', responsesRouter);
 app.use('/admin', adminRouter);
 
 app.use(errorHandler);

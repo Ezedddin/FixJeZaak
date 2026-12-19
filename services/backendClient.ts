@@ -344,6 +344,27 @@ async function getAction(caseId: string, actionId: string): Promise<BackendActio
   return request(`/cases/${caseId}/actions/${actionId}`);
 }
 
+export interface BackendResponse {
+  id: string;
+  kind: 'ontvangstbevestiging' | 'verzoek_om_informatie' | 'uitstel' | 'beslissing';
+  outcome: 'gegrond' | 'deels_gegrond' | 'ongegrond' | null;
+  summary: string;
+  nextSteps: string[];
+  amountSaved: number | null;
+  receivedAt: string;
+  juristName: string;
+  file: { name: string | null; mimeType: string | null } | null;
+}
+
+async function listResponses(caseId: string): Promise<BackendResponse[]> {
+  return request(`/cases/${caseId}/responses`);
+}
+
+/** Direct link to the scanned letter, to open in the browser. */
+function responseFileUrl(caseId: string, responseId: string): string | null {
+  return BACKEND_URL ? `${BACKEND_URL}/cases/${caseId}/responses/${responseId}/file` : null;
+}
+
 async function requestSubmission(caseId: string, actionId: string): Promise<{ action: BackendAction }> {
   return request(`/cases/${caseId}/actions/${actionId}/request-submission`, { method: 'POST' });
 }
@@ -371,4 +392,6 @@ export const backendClient = {
   revokeMandate,
   requestSubmission,
   getAction,
+  listResponses,
+  responseFileUrl,
 };

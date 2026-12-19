@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type {
   Analysis,
   CaseMandate,
+  CaseResponse,
   CaseEvent,
   CaseStatus,
   Evidence,
@@ -33,6 +34,7 @@ interface CasesState {
   setMandate: (caseId: string, mandate: CaseMandate) => void;
   revokeMandate: (caseId: string) => void;
   markFilingRequested: (caseId: string) => void;
+  addResponses: (caseId: string, responses: CaseResponse[]) => void;
   markFiledByFixJeZaak: (caseId: string, filing: { submittedAt: string; juristName?: string; note?: string }) => void;
 }
 
@@ -47,6 +49,67 @@ const DEMO_CASE_IDS = [
 
 function touch(legalCase: LegalCase): LegalCase {
   return { ...legalCase, updatedAt: new Date().toISOString() };
+}
+
+const AUTHORITY_FALLBACK = 'De instantie';
+
+/** Moves a case along for one new letter from the authority. */
+function applyResponse(c: LegalCase, response: CaseResponse): LegalCase {
+  const authority = c.mandate?.authority ?? c.generatedDocument?.recipient ?? AUTHORITY_FALLBACK;
+  const event = (type: CaseEvent['type'], title: string): CaseEvent => ({
+    id: generateId('evt'),
+    type,
+    date: response.receivedAt,
+    title,
+    description: response.summary,
+  });
+
+  switch (response.kind) {
+    case 'ontvangstbevestiging':
+      return {
+        ...c,
+        nextAction: `${authority} heeft je bezwaar ontvangen. We wachten op de beslissing en laten het je weten.`,
+        timeline: [...c.timeline, event('reactie', 'Bezwaar ontvangen door ' + authority)],
+      };
+    case 'uitstel':
+      return {
+        ...c,
+        nextAction: `${authority} neemt meer tijd voor de beslissing. We houden je op de hoogte.`,
+        timeline: [...c.timeline, event('reactie', 'Beslissing uitgesteld')],
+      };
+    case 'verzoek_om_informatie':
+      return {
+        ...c,
+        status: 'response_received',
+        nextAction: `${authority} vraagt om extra informatie. Bekijk wat er nodig is.`,
+        timeline: [...c.timeline, event('reactie', authority + ' vraagt om extra informatie')],
+      };
+    case 'beslissing': {
+      if (response.outcome === 'ongegrond') {
+        return {
+          ...c,
+          status: 'response_received',
+          outcome: 'verloren',
+          nextAction: 'Je bezwaar is afgewezen. Bekijk de reactie en wat je nu nog kunt doen.',
+          timeline: [...c.timeline, event('reactie', 'Bezwaar ongegrond verklaard')],
+        };
+      }
+      const partly = response.outcome === 'deels_gegrond';
+      return {
+        ...c,
+        status: 'resolved',
+        outcome: partly ? 'deels' : 'gewonnen',
+        amountSaved: response.amountSaved ?? c.amountSaved,
+        nextAction: partly ? 'Je bezwaar is deels gegrond verklaard.' : 'Je bezwaar is gegrond verklaard.',
+        timeline: [
+          ...c.timeline,
+          event('afgerond', partly ? 'Bezwaar deels gegrond verklaard' : 'Bezwaar gegrond verklaard'),
+        ],
+      };
+    }
+    default:
+      return c;
+  }
 }
 
 export const useCasesStore = create<CasesState>()(
@@ -211,6 +274,17 @@ export const useCasesStore = create<CasesState>()(
                 { id: generateId('evt'), type: 'notitie', date: now, title: 'Indienen door FixJeZaak aangevraagd' },
               ],
             });
+          }),
+        })),
+
+      addResponses: (caseId, incoming) =>
+        set((state) => ({
+          cases: state.cases.map((c) => {
+            if (c.id !== caseId) return c;
+            const known = new Set((c.responses ?? []).map((r) => r.id));
+            const fresh = incoming.filter((r) => !known.has(r.id));
+            if (fresh.length === 0) return c;
+            return touch(fresh.reduce(applyResponse, { ...c, responses: [...(c.responses ?? []), ...fresh] }));
           }),
         })),
 

@@ -1,5 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import type { Action, Mandate } from '@prisma/client';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import type { Action, AuthorityResponse, Mandate } from '@prisma/client';
+import multer from 'multer';
 import { Router } from 'express';
 import { z } from 'zod';
 import { adminPage } from '../admin/page.js';
@@ -7,6 +10,8 @@ import { db } from '../db.js';
 import { requireAdmin } from '../middleware/adminAuth.js';
 import { validateBody } from '../middleware/validate.js';
 import { PROFESSIONAL_IDS, PROFESSIONALS } from '../professionals.js';
+import { publicResponse, RESPONSE_KINDS, RESPONSE_OUTCOMES } from '../responses/view.js';
+import { UPLOAD_DIR } from '../storage/fileStorage.js';
 import { toJson } from '../utils/json.js';
 import { findActiveMandate, publicMandate } from './mandates.js';
 
@@ -46,7 +51,7 @@ interface LetterPayload {
   juristNote?: string;
 }
 
-function submissionView(action: Action, mandate: Mandate | null) {
+function submissionView(action: Action, mandate: Mandate | null, responses: AuthorityResponse[] = []) {
   const payload = (action.payload as LetterPayload | null) ?? {};
   return {
     actionId: action.id,
@@ -58,6 +63,7 @@ function submissionView(action: Action, mandate: Mandate | null) {
     submittedAt: payload.submittedAt ?? null,
     submittedBy: payload.submittedBy ?? null,
     juristNote: payload.juristNote ?? null,
+    responses: responses.map(publicResponse),
     mandate: mandate
       ? { ...publicMandate(mandate), address: mandate.address, postcode: mandate.postcode, city: mandate.city }
       : null,
@@ -79,7 +85,10 @@ adminRouter.get('/api/submissions', async (req, res, next) => {
         const mandate = done && mandateId
           ? await db.mandate.findUnique({ where: { id: mandateId } })
           : await findActiveMandate(action.caseId);
-        return submissionView(action, mandate);
+        const responses = done
+          ? await db.authorityResponse.findMany({ where: { actionId: action.id }, orderBy: { receivedAt: 'asc' } })
+          : [];
+        return submissionView(action, mandate, responses);
       }),
     );
     res.json(views);
@@ -158,6 +167,114 @@ adminRouter.post('/api/bookings/:id/status', validateBody(bookingStatusSchema), 
     });
     res.json(booking);
   } catch (error) {
+    next(error);
+  }
+});
+
+const RESPONSE_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
+
+const responseUpload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '');
+      cb(null, `response-${Date.now()}-${randomBytes(6).toString('hex')}${ext}`);
+    },
+  }),
+  limits: { fileSize: 15 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (!RESPONSE_MIME_TYPES.includes(file.mimetype)) {
+      cb(new Error('unsupported_file_type'));
+      return;
+    }
+    cb(null, true);
+  },
+});
+
+const optionalText = z
+  .string()
+  .trim()
+  .transform((v) => v || undefined)
+  .optional();
+
+const responseSchema = z
+  .object({
+    juristId: z.enum(PROFESSIONAL_IDS as [string, ...string[]]),
+    kind: z.enum(RESPONSE_KINDS),
+    outcome: z.preprocess((v) => (v === '' ? undefined : v), z.enum(RESPONSE_OUTCOMES).optional()),
+    summary: z.string().trim().min(5).max(3000),
+    // One step per line in the form.
+    nextSteps: optionalText.transform((v) =>
+      (v ?? '')
+        .split('\n')
+        .map((line) => line.replace(/^[-•*]\s*/, '').trim())
+        .filter(Boolean)
+        .slice(0, 10),
+    ),
+    amountSaved: z.preprocess(
+      (v) => (v === '' || v === undefined ? undefined : Number(String(v).replace(',', '.'))),
+      z.number().min(0).max(1_000_000).optional(),
+    ),
+    receivedAt: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine((v) => !Number.isNaN(Date.parse(`${v}T12:00:00Z`)) && Date.parse(`${v}T12:00:00Z`) <= Date.now() + 86_400_000, 'invalid_date'),
+  })
+  .refine((v) => (v.kind === 'beslissing') === Boolean(v.outcome), {
+    message: 'outcome_required_for_decision_only',
+    path: ['outcome'],
+  });
+
+/**
+ * A jurist records a letter from the authority about a filed objection,
+ * optionally with the scanned letter. The app shows it to the user.
+ */
+adminRouter.post('/api/submissions/:actionId/responses', responseUpload.single('file'), async (req, res, next) => {
+  const removeUpload = () => (req.file ? fs.unlink(req.file.path).catch(() => undefined) : Promise.resolve());
+  try {
+    const parsed = responseSchema.safeParse(req.body);
+    if (!parsed.success) {
+      await removeUpload();
+      res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() });
+      return;
+    }
+    const action = await db.action.findUnique({ where: { id: req.params.actionId } });
+    if (!action) {
+      await removeUpload();
+      res.status(404).json({ error: 'action_not_found' });
+      return;
+    }
+    if (action.status !== 'submitted') {
+      await removeUpload();
+      res.status(409).json({ error: 'not_submitted', status: action.status });
+      return;
+    }
+
+    const input = parsed.data;
+    const jurist = PROFESSIONALS.find((p) => p.id === input.juristId)!;
+    const response = await db.authorityResponse.create({
+      data: {
+        caseId: action.caseId,
+        actionId: action.id,
+        kind: input.kind,
+        outcome: input.outcome,
+        summary: input.summary,
+        nextSteps: toJson(input.nextSteps),
+        amountSaved: input.outcome && input.outcome !== 'ongegrond' ? input.amountSaved : undefined,
+        receivedAt: new Date(`${input.receivedAt}T12:00:00Z`),
+        juristId: jurist.id,
+        juristName: jurist.name,
+        ...(req.file
+          ? { fileName: req.file.originalname.slice(0, 200), fileMime: req.file.mimetype, storagePath: req.file.path }
+          : {}),
+      },
+    });
+    if (input.kind === 'beslissing') {
+      await db.case.update({ where: { id: action.caseId }, data: { status: 'closed' } });
+    }
+    res.status(201).json(publicResponse(response));
+  } catch (error) {
+    await removeUpload();
     next(error);
   }
 });

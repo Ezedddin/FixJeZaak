@@ -60,6 +60,11 @@ export function adminPage(nonce: string): string {
   .login p { color: var(--text2); }
   .login form { display: grid; gap: 12px; }
   .hidden { display: none !important; }
+  .responses { margin-top: 16px; display: grid; gap: 8px; }
+  .response { border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 14px; }
+  .response strong { display: block; margin-bottom: 2px; }
+  .response ul { margin: 6px 0 0; padding-left: 20px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .question { white-space: pre-wrap; background: var(--muted); border-radius: 12px; padding: 12px; margin: 12px 0 0; }
 </style>
 </head>
@@ -82,7 +87,7 @@ export function adminPage(nonce: string): string {
     <div id="error" class="error hidden"></div>
     <nav class="tabs">
       <button type="button" data-tab="open">Bezwaren indienen<span id="count-open" class="count hidden"></span></button>
-      <button type="button" data-tab="done">Ingediend</button>
+      <button type="button" data-tab="done">Ingediend &amp; reacties</button>
       <button type="button" data-tab="bookings">Gesprekken<span id="count-bookings" class="count hidden"></span></button>
     </nav>
     <div id="list"></div>
@@ -96,6 +101,8 @@ export function adminPage(nonce: string): string {
   var state = { tab: 'open', juristen: [] };
   var OPTION_LABELS = { '15min': 'Gesprek van 15 minuten', '30min': 'Gesprek van 30 minuten', volledige_review: 'Volledige review' };
   var BOOKING_STATUS = { requested: 'Nieuw', contacted: 'Contact opgenomen', done: 'Afgerond' };
+  var KIND_LABELS = { ontvangstbevestiging: 'Ontvangstbevestiging', verzoek_om_informatie: 'Verzoek om informatie', uitstel: 'Uitstel van beslissing', beslissing: 'Beslissing' };
+  var OUTCOME_LABELS = { gegrond: 'Gegrond (gewonnen)', deels_gegrond: 'Deels gegrond', ongegrond: 'Ongegrond (afgewezen)' };
 
   function $(id) { return document.getElementById(id); }
 
@@ -123,13 +130,15 @@ export function adminPage(nonce: string): string {
   function api(path, options) {
     options = options || {};
     var headers = { 'x-admin-token': token() };
-    if (options.body) headers['content-type'] = 'application/json';
-    return fetch('/admin/api' + path, { method: options.method || 'GET', headers: headers, body: options.body ? JSON.stringify(options.body) : undefined })
+    var isForm = options.body instanceof FormData;
+    if (options.body && !isForm) headers['content-type'] = 'application/json';
+    return fetch('/admin/api' + path, { method: options.method || 'GET', headers: headers, body: options.body ? (isForm ? options.body : JSON.stringify(options.body)) : undefined })
       .then(function (res) {
         if (res.status === 401) { logout(); throw new Error('Je sessie is verlopen. Log opnieuw in.'); }
         return res.json().then(function (data) {
           if (!res.ok) {
-            var messages = { mandate_revoked: 'De gebruiker heeft de machtiging ingetrokken. Dien dit bezwaar niet in.', not_open: 'Deze aanvraag is al afgehandeld of ingetrokken.' };
+            var messages = { mandate_revoked: 'De gebruiker heeft de machtiging ingetrokken. Dien dit bezwaar niet in.', not_open: 'Deze aanvraag is al afgehandeld of ingetrokken.',
+              invalid_request: 'Controleer de velden: kies bij een beslissing een uitkomst, en vul een samenvatting en datum in.', unsupported_file_type: 'Alleen PDF, JPG of PNG.', file_too_large: 'Het bestand is groter dan 15 MB.' };
             throw new Error(messages[data.error] || ('Er ging iets mis (' + res.status + ').'));
           }
           return data;
@@ -204,6 +213,13 @@ export function adminPage(nonce: string): string {
       m ? el('details', null, [el('summary', { text: 'Machtiging bekijken' }), el('pre', { text: mandateText(item) })]) : null
     ]);
 
+    if (done) {
+      var decided = (item.responses || []).some(function (r) { return r.kind === 'beslissing'; });
+      if (decided) card.firstChild.textContent = 'Afgerond';
+      if ((item.responses || []).length) card.appendChild(responseList(item.responses));
+      card.appendChild(responseForm(item));
+    }
+
     if (!done && m) {
       var select = juristSelect();
       var note = el('textarea', { placeholder: 'Bijvoorbeeld: ingediend via het CJIB-formulier, ontvangstbevestiging 12345', maxlength: '1000' });
@@ -222,6 +238,81 @@ export function adminPage(nonce: string): string {
       ]));
     }
     return card;
+  }
+
+  function responseList(responses) {
+    return el('div', { class: 'responses' }, responses.map(function (r) {
+      var title = (KIND_LABELS[r.kind] || r.kind) + (r.outcome ? ': ' + (OUTCOME_LABELS[r.outcome] || r.outcome) : '');
+      var meta = 'Brief van ' + new Date(r.receivedAt).toLocaleDateString('nl-NL') + ' - ingevoerd door ' + r.juristName + (r.file ? ' - bijlage: ' + r.file.name : '') + (r.amountSaved ? ' - bespaard: ' + r.amountSaved.toLocaleString('nl-NL', { style: 'currency', currency: 'EUR' }) : '');
+      return el('div', { class: 'response' }, [
+        el('strong', { text: title }),
+        el('div', { class: 'meta', text: meta }),
+        el('div', { text: r.summary }),
+        r.nextSteps.length ? el('ul', null, r.nextSteps.map(function (step) { return el('li', { text: step }); })) : null
+      ]);
+    }));
+  }
+
+  function responseForm(item) {
+    var kind = el('select', { name: 'kind', 'aria-label': 'Soort reactie' });
+    Object.keys(KIND_LABELS).forEach(function (k) { kind.appendChild(el('option', { value: k, text: KIND_LABELS[k] })); });
+    var outcome = el('select', { name: 'outcome', 'aria-label': 'Uitkomst' });
+    outcome.appendChild(el('option', { value: '', text: 'Kies een uitkomst' }));
+    Object.keys(OUTCOME_LABELS).forEach(function (k) { outcome.appendChild(el('option', { value: k, text: OUTCOME_LABELS[k] })); });
+    var received = el('input', { type: 'date', name: 'receivedAt', 'aria-label': 'Datum van de brief' });
+    received.value = new Date().toISOString().slice(0, 10);
+    var summary = el('textarea', { name: 'summary', placeholder: 'Uitleg voor de gebruiker in gewone taal, bijvoorbeeld: Het CJIB heeft je bezwaar gegrond verklaard. Je hoeft de boete niet te betalen.', maxlength: '3000' });
+    var steps = el('textarea', { name: 'nextSteps', placeholder: 'Wat kan de gebruiker nu doen? Eén stap per regel (optioneel).' });
+    var amount = el('input', { type: 'text', name: 'amountSaved', inputmode: 'decimal', placeholder: 'Bijvoorbeeld 104,00', 'aria-label': 'Bespaard bedrag' });
+    var file = el('input', { type: 'file', name: 'file', accept: 'application/pdf,image/jpeg,image/png', 'aria-label': 'Brief (PDF of foto)' });
+    var jurist = juristSelect();
+    var outcomeWrap = el('div', null, [el('label', { text: 'Uitkomst' }), outcome]);
+    var amountWrap = el('div', null, [el('label', { text: 'Bespaard bedrag in euro (optioneel)' }), amount]);
+    function sync() {
+      var isDecision = kind.value === 'beslissing';
+      outcomeWrap.classList.toggle('hidden', !isDecision);
+      amountWrap.classList.toggle('hidden', !isDecision || outcome.value === 'ongegrond' || !outcome.value);
+    }
+    kind.addEventListener('change', sync);
+    outcome.addEventListener('change', sync);
+    sync();
+
+    var save = el('button', { class: 'primary', type: 'button', text: 'Reactie opslaan' });
+    save.addEventListener('click', function () {
+      if (summary.value.trim().length < 5) { showError('Schrijf een korte uitleg voor de gebruiker.'); return; }
+      if (kind.value === 'beslissing' && !outcome.value) { showError('Kies de uitkomst van de beslissing.'); return; }
+      if (!confirm('De gebruiker ziet deze reactie in de app. Opslaan?')) return;
+      var data = new FormData();
+      data.append('juristId', jurist.value);
+      data.append('kind', kind.value);
+      if (kind.value === 'beslissing') data.append('outcome', outcome.value);
+      data.append('receivedAt', received.value);
+      data.append('summary', summary.value.trim());
+      if (steps.value.trim()) data.append('nextSteps', steps.value);
+      if (kind.value === 'beslissing' && amount.value.trim()) data.append('amountSaved', amount.value.trim());
+      if (file.files && file.files[0]) data.append('file', file.files[0]);
+      save.disabled = true;
+      api('/submissions/' + encodeURIComponent(item.actionId) + '/responses', { method: 'POST', body: data })
+        .then(function () { showError(''); load(); })
+        .catch(function (error) { save.disabled = false; showError(error.message); });
+    });
+
+    return el('details', null, [
+      el('summary', { text: 'Reactie van de instantie toevoegen' }),
+      el('div', { class: 'handle' }, [
+        el('div', { class: 'two' }, [
+          el('div', null, [el('label', { text: 'Soort reactie' }), kind]),
+          el('div', null, [el('label', { text: 'Datum van de brief' }), received])
+        ]),
+        outcomeWrap,
+        el('label', { text: 'Uitleg voor de gebruiker' }), summary,
+        el('label', { text: 'Volgende stappen (optioneel)' }), steps,
+        amountWrap,
+        el('label', { text: 'Brief (PDF of foto, optioneel)' }), file,
+        el('label', { text: 'Ingevoerd door' }), jurist,
+        el('div', null, [save])
+      ])
+    ]);
   }
 
   function bookingCard(booking) {
