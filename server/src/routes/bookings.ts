@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
-import { env } from '../env.js';
+import { isAdmin } from '../middleware/adminAuth.js';
 import { validateBody } from '../middleware/validate.js';
 import { notifyBookingCreated } from '../notify/juristNotifications.js';
 import { BOOKING_OPTIONS, PROFESSIONAL_IDS, PROFESSIONALS } from '../professionals.js';
@@ -37,7 +37,7 @@ bookingsRouter.post('/bookings', validateBody(createBookingSchema), async (req, 
  * disabled unless ADMIN_TOKEN is configured, and requires that token. */
 bookingsRouter.get('/bookings', async (req, res, next) => {
   try {
-    if (!env.adminToken || req.header('x-admin-token') !== env.adminToken) {
+    if (!isAdmin(req)) {
       res.status(401).json({ error: 'unauthorized' });
       return;
     }

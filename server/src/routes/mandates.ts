@@ -2,7 +2,7 @@ import type { Mandate } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
-import { env } from '../env.js';
+import { isAdmin } from '../middleware/adminAuth.js';
 import { validateBody } from '../middleware/validate.js';
 import {
   hashText,
@@ -194,7 +194,7 @@ mandatesRouter.post('/cases/:caseId/mandates/:mandateId/revoke', async (req, res
 /** For the juristen: all mandates incl. audit data. Requires ADMIN_TOKEN. */
 mandatesRouter.get('/mandates', async (req, res, next) => {
   try {
-    if (!env.adminToken || req.header('x-admin-token') !== env.adminToken) {
+    if (!isAdmin(req)) {
       res.status(401).json({ error: 'unauthorized' });
       return;
     }
@@ -209,7 +209,7 @@ mandatesRouter.get('/mandates', async (req, res, next) => {
  * with the active mandate to attach. Requires ADMIN_TOKEN. */
 mandatesRouter.get('/submission-requests', async (req, res, next) => {
   try {
-    if (!env.adminToken || req.header('x-admin-token') !== env.adminToken) {
+    if (!isAdmin(req)) {
       res.status(401).json({ error: 'unauthorized' });
       return;
     }
