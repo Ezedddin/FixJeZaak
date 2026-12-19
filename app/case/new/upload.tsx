@@ -15,6 +15,7 @@ import { documentService, READABLE_DOCUMENT_TYPES } from '@/services/documentSer
 import { selectCaseById, useCasesStore } from '@/store/casesStore';
 import { useIntakeStore } from '@/store/intakeStore';
 import type { LegalDocument } from '@/types';
+import { ensurePermission } from '@/services/permissionsService';
 
 export default function UploadDocumentScreen() {
   const router = useRouter();
@@ -81,8 +82,8 @@ export default function UploadDocumentScreen() {
   }
 
   async function handleCamera() {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
+    const allowed = await ensurePermission('camera');
+    if (!allowed) {
       setError('Geef FixJeZaak toegang tot je camera in je instellingen, of kies een bestand.');
       return;
     }

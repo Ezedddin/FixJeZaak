@@ -13,6 +13,7 @@ import { backendClient, type BackendContractAnalysis } from '@/services/backendC
 import { READABLE_DOCUMENT_TYPES } from '@/services/documentService';
 import type { RiskLevel } from '@/types';
 import { toneColors, type StatusTone } from '@/utils/caseStatus';
+import { ensurePermission } from '@/services/permissionsService';
 
 const RISK_META: Record<RiskLevel, { label: string; tone: StatusTone }> = {
   hoog: { label: 'Belangrijk risico', tone: 'danger' },
@@ -58,8 +59,8 @@ export default function ContractAnalysisScreen() {
   }
 
   async function handleCamera() {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
+    const allowed = await ensurePermission('camera');
+    if (!allowed) {
       setError('Geef FixJeZaak toegang tot je camera in je instellingen, of kies een bestand.');
       return;
     }

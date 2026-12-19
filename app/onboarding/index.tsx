@@ -17,6 +17,7 @@ import { Button } from '@/components/ui';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { onboardingSlides } from '@/data/onboarding';
 import { useAuthStore } from '@/store/authStore';
+import { useSettingsStore } from '@/store/settingsStore';
 
 const { width } = Dimensions.get('window');
 
@@ -25,6 +26,7 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const completeOnboarding = useAuthStore((state) => state.completeOnboarding);
   const login = useAuthStore((state) => state.login);
+  const hasSeenPermissionsIntro = useSettingsStore((state) => state.hasSeenPermissionsIntro);
   const [index, setIndex] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
 
@@ -48,7 +50,7 @@ export default function OnboardingScreen() {
   function startFirstCase() {
     login();
     completeOnboarding();
-    router.replace('/(tabs)');
+    router.replace(hasSeenPermissionsIntro ? '/(tabs)' : '/onboarding/permissions');
   }
 
   function useExistingAccount() {

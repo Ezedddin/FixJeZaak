@@ -1,17 +1,20 @@
 import { useRouter } from 'expo-router';
-import { Download, FolderOpen, ShieldCheck, Sparkles, Trash2 } from 'lucide-react-native';
+import { Download, FolderOpen, KeyRound, ShieldCheck, Sparkles, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card, ConfirmationModal, ScreenHeader } from '@/components/ui';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useAuthStore } from '@/store/authStore';
+import { useSettingsStore } from '@/store/settingsStore';
 
 export default function PrivacyScreen() {
   const router = useRouter();
   const logout = useAuthStore((state) => state.logout);
-  const [aiProcessing, setAiProcessing] = useState(true);
-  const [marketing, setMarketing] = useState(false);
+  const aiProcessing = useSettingsStore((state) => state.aiProcessing);
+  const setAiProcessing = useSettingsStore((state) => state.setAiProcessing);
+  const marketing = useSettingsStore((state) => state.marketing);
+  const setMarketing = useSettingsStore((state) => state.setMarketing);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   return (
@@ -69,6 +72,11 @@ export default function PrivacyScreen() {
               trackColor={{ true: colors.primary, false: colors.border }}
             />
           </View>
+        </Card>
+
+        <Card onPress={() => router.push('/profile/permissions')} style={styles.actionRow}>
+          <KeyRound size={18} color={colors.textSecondary} strokeWidth={2} />
+          <Text style={styles.actionLabel}>Machtigingen (camera, meldingen)</Text>
         </Card>
 
         <Card onPress={() => router.push('/(tabs)/cases')} style={styles.actionRow}>

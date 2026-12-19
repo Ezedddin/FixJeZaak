@@ -35,6 +35,12 @@
           "photosPermission": "FixJeZaak heeft toegang tot je foto's nodig om documenten en bewijs toe te voegen aan je zaak.",
           "cameraPermission": "FixJeZaak heeft toegang tot je camera nodig om documenten en bewijs te fotograferen."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#101C3D"
+        }
       ]
     ],
     "experiments": {

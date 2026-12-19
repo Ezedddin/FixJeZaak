@@ -3,6 +3,7 @@ import {
   Bell,
   ChevronRight,
   FileText,
+  KeyRound,
   HelpCircle,
   LogOut,
   Shield,
@@ -16,7 +17,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmationModal } from '@/components/ui';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useAuthStore } from '@/store/authStore';
+import { useSettingsStore } from '@/store/settingsStore';
 
 interface Row {
   key: string;
@@ -38,7 +41,15 @@ export default function ProfileScreen() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const [confirmLogout, setConfirmLogout] = useState(false);
-
+  const { states } = usePermissions();
+  const deadlineReminders = useSettingsStore((state) => state.deadlineReminders);
+  const notificationsSubtitle = !states || states.notifications === 'unavailable'
+    ? undefined
+    : states.notifications !== 'granted'
+      ? 'Uit'
+      : deadlineReminders
+        ? 'Aan'
+        : 'Herinneringen uit';
 
   const sections: Section[] = [
     {
@@ -62,9 +73,16 @@ export default function ProfileScreen() {
         {
           key: 'notifications',
           label: 'Meldingen',
-          subtitle: 'Aan',
+          subtitle: notificationsSubtitle,
           icon: Bell,
           onPress: () => router.push('/notifications'),
+        },
+        {
+          key: 'permissions',
+          label: 'Machtigingen',
+          subtitle: 'Camera en meldingen',
+          icon: KeyRound,
+          onPress: () => router.push('/profile/permissions'),
         },
         {
           key: 'privacy',
