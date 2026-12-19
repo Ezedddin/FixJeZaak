@@ -73,26 +73,59 @@ export function stripFrame(paragraphs: string[]): string[] {
   return result;
 }
 
-const ATTACHMENT_MARKER = /\[bijlage:\s*([^\]]+)\]/gi;
+const MARKER_START = /\[bijlage:\s*/gi;
+
+/** Finds "[bijlage: ...]" markers, allowing placeholders such as [kenteken] inside them. */
+function findMarkers(paragraph: string): { start: number; end: number; description: string }[] {
+  const markers: { start: number; end: number; description: string }[] = [];
+  MARKER_START.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = MARKER_START.exec(paragraph))) {
+    let depth = 1;
+    let i = match.index + match[0].length;
+    for (; i < paragraph.length && depth > 0; i++) {
+      if (paragraph[i] === '[') depth++;
+      else if (paragraph[i] === ']') depth--;
+    }
+    if (depth !== 0) break; // unclosed marker: leave the rest as it is
+    markers.push({ start: match.index, end: i, description: paragraph.slice(match.index + match[0].length, i - 1) });
+    MARKER_START.lastIndex = i;
+  }
+  return markers;
+}
 
 /**
  * Numbers the "[bijlage: ...]" markers in the body. Bijlage 1 is always a copy
- * of the decision; each marker becomes "(bijlage n)" in the text.
+ * of the decision. A marker inside a sentence becomes "<omschrijving>
+ * (bijlage n)"; a marker on its own after a sentence becomes "(zie bijlage n)".
  */
 export function numberAttachments(body: string[]): { body: string[]; attachments: string[] } {
   const attachments = ['kopie van het besluit waartegen dit stuk is gericht'];
-  const numbered = body.map((paragraph) =>
-    paragraph.replace(ATTACHMENT_MARKER, (_match, description: string) => {
-      const clean = description.trim().replace(/[.;,]+$/, '');
+  const numbered = body.map((paragraph) => {
+    let result = '';
+    let cursor = 0;
+    for (const marker of findMarkers(paragraph)) {
+      const clean = marker.description.trim().replace(/[.;,:]+$/, '');
       let index = attachments.findIndex((a) => a.toLowerCase() === clean.toLowerCase());
       if (index === -1) {
         attachments.push(clean);
         index = attachments.length - 1;
       }
-      return `(bijlage ${index + 1})`;
-    }),
-  );
+      const before = paragraph.slice(cursor, marker.start);
+      const standalone = /(^|[.!?:]\s*)$/.test(paragraph.slice(0, marker.start)) && !/:\s*$/.test(before);
+      result += before + (standalone ? `(zie bijlage ${index + 1})` : `${clean} (bijlage ${index + 1})`);
+      cursor = marker.end;
+    }
+    return result + paragraph.slice(cursor);
+  });
   return { body: numbered, attachments };
+}
+
+const LATE_MARKER = '[alleen opnemen als de termijn verstreken is]';
+
+/** Small layout fixes in the body, such as a missing space after the late-filing marker. */
+function tidy(paragraph: string): string {
+  return paragraph.startsWith(LATE_MARKER) ? `${LATE_MARKER} ${paragraph.slice(LATE_MARKER.length).trimStart()}` : paragraph;
 }
 
 export function buildLetter(input: {
@@ -105,13 +138,22 @@ export function buildLetter(input: {
   const reference = text(facts.reference_number?.value);
 
   const sender = ['[naam]', '[adres]', '[postcode en woonplaats]'];
-  if (procedure === 'administratief_beroep') sender.push('Kenteken: [kenteken]');
+  if (procedure === 'administratief_beroep') {
+    // Artikel 6, tweede lid, Wahv: geboortedatum, geboorteplaats en het
+    // bankrekeningnummer (indien aanwezig) moeten in het beroepschrift staan.
+    sender.push(
+      'Geboortedatum: [geboortedatum]',
+      'Geboorteplaats: [geboorteplaats]',
+      'Bankrekeningnummer: [bankrekeningnummer]',
+      'Kenteken: [kenteken]',
+    );
+  }
 
   const subject = [subjectLine(procedure)];
   const referenceLabel = procedure === 'administratief_beroep' ? 'CJIB-nummer / beschikkingsnummer' : 'Kenmerk';
   subject.push(`${referenceLabel}: ${reference ?? '[kenmerk zoals vermeld op het besluit]'}`);
 
-  const { body, attachments } = numberAttachments(stripFrame(input.body));
+  const { body, attachments } = numberAttachments(stripFrame(input.body).map(tidy));
   const attachmentList = ['Bijlagen:', ...attachments.map((a, i) => `${i + 1}. ${a}`)].join('\n');
 
   return {

@@ -97,7 +97,8 @@ Strikte regels:
 - Als er geen relevante kennisbron is meegegeven, noem dan geen specifieke wettelijke grondslag; vraag om vernietiging op grond van het verweer en de feitelijke onjuistheid.
 - Is de termijn verstreken of mogelijk verstreken, voeg dan direct na de eerste alinea een alinea toe die begint met "[alleen opnemen als de termijn verstreken is]". Vraag daarin de instantie het bezwaar of beroep toch te behandelen omdat de indiener redelijkerwijs niet in verzuim is geweest, verwijs naar artikel 6:11 Awb als dat in de kennisbronnen staat, en gebruik [reden te late indiening] als invulveld. Verzin zelf geen reden. Loopt de termijn nog, schrijf dan niets over de termijn.
 - Heb je in de tekst een gegeven nodig dat je niet hebt, gebruik dan een invulveld met de juiste naam, zoals [kenteken]. Gebruik nooit [naam] voor iets anders dan de naam.
-- Verwijs naar bewijs met "[bijlage: korte omschrijving]" op de plek in de tekst waar het hoort; de kopie van het besluit wordt automatisch als bijlage toegevoegd.
+- Persoonsgegevens (naam, adres, geboortedatum, geboorteplaats, bankrekeningnummer, kenteken) en het kenmerk staan al in de briefkop. Herhaal ze niet in de tekst.
+- Verwijs naar bewijs met "[bijlage: omschrijving]" als zelfstandig naamwoord in de zin, bijvoorbeeld "Ik voeg [bijlage: de betalingsbevestiging uit de app] bij." Zet in de omschrijving geen andere blokhaken. De kopie van het besluit wordt automatisch als bijlage toegevoegd.
 Antwoord als JSON: {"paragraphs": string[]} — elke alinea van de kern een apart element.`,
         content: `Gegevens uit het besluit (stelling van de instantie):\n${factsForPrompt(facts)}\n\nVerweer van de gebruiker (de kern van de brief):\n${
           kase.userStatement?.trim() || 'De gebruiker heeft geen eigen verweer opgegeven.'
