@@ -33,6 +33,10 @@ model Case {
   ruleFlags     Json?
   // Open questions the agent still needs answered before it can proceed.
   questions     Json?
+  // The user's own account of why the decision is wrong (their grounds),
+  // and whether they have evidence for it. The letter is built around this.
+  userStatement String?
+  hasEvidence   Boolean?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

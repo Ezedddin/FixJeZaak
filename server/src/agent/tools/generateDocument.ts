@@ -71,23 +71,39 @@ export const generateDocumentTool: ToolDefinition<Input> = {
     }
 
     const authority = (facts.authority?.value as string) ?? 'de instantie';
-    const sources = legalSourcesForCase(kase.caseType, facts);
+    const sources = legalSourcesForCase(kase.caseType, facts, kase.userStatement ?? '');
 
     let paragraphs: string[];
     try {
       const raw = await callClaudeJSON<unknown>({
         tier: 'quality',
-        system: `Je schrijft een formeel, feitelijk Nederlands bezwaar- of beroepschrift. Gebruik UITSLUITEND de gegeven feiten en kennisbronnen.
+        system: `Je schrijft een formeel, feitelijk Nederlands bezwaar- of beroepschrift namens de gebruiker. Het doel is dat het besluit wordt vernietigd of verlaagd. Gebruik UITSLUITEND de gegeven feiten, het verweer van de gebruiker en de kennisbronnen.
+
+Opbouw:
+1. Benoem het besluit (instantie, kenmerk, datum, bedrag) en dat je er bezwaar of beroep tegen instelt.
+2. De kern van de brief is het VERWEER VAN DE GEBRUIKER. Werk dat uit als de hoofdgrond: schrijf het concreet en stellig in de eerste persoon ("Op het moment van ... gold ..."), leg uit waarom het besluit daardoor onjuist is, en trek die conclusie expliciet (bijvoorbeeld: met de werkelijk geldende maximumsnelheid was er geen overtreding).
+3. Heeft de gebruiker bewijs, verwijs er dan naar als bijlage ("[bijlage: ...]"). Heeft de gebruiker geen bewijs, verzoek dan de instantie om de stukken die de vaststelling moeten dragen (zoals foto's, meetgegevens of registraties), als aanvullende grond.
+4. Sluit af met een duidelijk verzoek: vernietig het besluit (of verlaag het bedrag), en eventueel om gehoord te worden.
+
+Strikte regels:
+- De gegevens uit het besluit zijn de STELLING VAN DE INSTANTIE, geen vaststaand feit. Schrijf "volgens de beschikking" of "de beschikking gaat uit van". Presenteer wat de gebruiker betwist (bijvoorbeeld de geldende maximumsnelheid) NOOIT als feit.
+- Schrijf nooit iets dat de overtreding erkent, bevestigt of verzwaart, zoals "ook de gecorrigeerde snelheid ligt boven de toegestane snelheid" of "op dit traject geldt 100 km/u". Vraag niet om "heroverweging van het bedrag" als dat kan leiden tot een hoger bedrag.
+- Voeg geen eigen feiten toe en verzin geen verweer dat de gebruiker niet heeft gevoerd. Heeft de gebruiker geen verweer gegeven, baseer de brief dan op het ontbreken van onderbouwing en het verzoek om de stukken, zonder iets toe te geven.
 - Verzin geen wetsartikelen of bezwaargronden die niet in de meegegeven kennis staan.
 - Verwijs naar een wetsartikel uit de kennisbronnen wanneer het een argument van de gebruiker ondersteunt, met de aanduiding zoals tussen de blokhaken staat (bijvoorbeeld "artikel 6:5 Awb"). Noem een artikel alleen als het past bij de feiten; noem nooit een artikel dat niet in de kennisbronnen staat.
 - Gebruik de naam van de procedure (bezwaar of administratief beroep) en de instantie zoals de kennisbronnen die noemen.
-- Als er geen relevante kennisbron is meegegeven, baseer het bezwaar dan puur op de feitelijke onjuistheid/onderbouwing en vraag om heroverweging, zonder een specifieke wettelijke grondslag te noemen.
+- Als er geen relevante kennisbron is meegegeven, noem dan geen specifieke wettelijke grondslag; vraag om vernietiging op grond van het verweer en de feitelijke onjuistheid.
+- Gebruik [naam], [adres] en [datum] als invulvelden voor persoonsgegevens.
 Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.`,
-        content: `Gevalideerde feiten van de zaak:\n${factsToText(facts)}\n\nRelevante kennisbronnen:\n${
+        content: `Gegevens uit het besluit (stelling van de instantie):\n${factsToText(facts)}\n\nVerweer van de gebruiker (de kern van de brief):\n${
+          kase.userStatement?.trim() || 'De gebruiker heeft geen eigen verweer opgegeven.'
+        }\n\nHeeft de gebruiker aanvullend bewijs: ${
+          kase.hasEvidence === true ? 'ja' : kase.hasEvidence === false ? 'nee' : 'onbekend'
+        }\n\nRelevante kennisbronnen:\n${
           sources.length > 0
             ? formatSourcesForPrompt(sources)
             : 'Geen relevante kennisbron gevonden — noem geen specifieke wettelijke termijn of grondslag.'
-        }\n\nSchrijf het bezwaarschrift als losse alinea's.`,
+        }\n\nSchrijf het bezwaar- of beroepschrift als losse alinea's.`,
         maxTokens: 1200,
       });
       paragraphs = letterSchema.parse(raw).paragraphs;

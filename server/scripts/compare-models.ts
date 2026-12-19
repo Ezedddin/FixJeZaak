@@ -170,7 +170,13 @@ async function main() {
       process.stdout.write(`${sample.name} — ${model} ... `);
 
       const kase = await db.case.create({
-        data: { userId: 'compare-script', caseType: sample.caseType, facts: sample.facts },
+        data: {
+          userId: 'compare-script',
+          caseType: sample.caseType,
+          facts: sample.facts,
+          userStatement: sample.description,
+          hasEvidence: sample.hasEvidence,
+        },
       });
 
       let letter: string;

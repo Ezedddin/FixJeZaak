@@ -47,7 +47,13 @@ assessmentRouter.post('/:id/analysis', validateBody(analysisSchema), async (req,
       res.status(404).json({ error: 'case_not_found' });
       return;
     }
-    const assessment = await assessCase(kase.id, req.body as z.infer<typeof analysisSchema>);
+    const input = req.body as z.infer<typeof analysisSchema>;
+    // Keep the user's grounds: the objection letter is written around them.
+    await db.case.update({
+      where: { id: kase.id },
+      data: { userStatement: input.description?.trim() || null, hasEvidence: input.hasEvidence },
+    });
+    const assessment = await assessCase(kase.id, input);
     res.json(assessment);
   } catch (error) {
     next(error);
@@ -58,7 +64,12 @@ assessmentRouter.post('/:id/analysis', validateBody(analysisSchema), async (req,
  * (rule-gated, confirmation-gated, knowledge-grounded) instead of asking the
  * chat agent and hoping it picks that tool. The result is always a pending
  * action that only the explicit /approve endpoint can advance. */
-assessmentRouter.post('/:id/objection', async (req, res, next) => {
+const objectionSchema = z.object({
+  description: z.string().max(4000).optional(),
+  hasEvidence: z.boolean().optional(),
+});
+
+assessmentRouter.post('/:id/objection', validateBody(objectionSchema), async (req, res, next) => {
   try {
     if (!env.anthropicApiKey) {
       res.status(503).json({ error: 'ai_not_configured' });
@@ -68,6 +79,18 @@ assessmentRouter.post('/:id/objection', async (req, res, next) => {
     if (!kase) {
       res.status(404).json({ error: 'case_not_found' });
       return;
+    }
+    // Optional: the grounds can also be sent here, e.g. when the user
+    // skipped the analysis step or changed their story.
+    const input = req.body as z.infer<typeof objectionSchema>;
+    if (input.description !== undefined || input.hasEvidence !== undefined) {
+      await db.case.update({
+        where: { id: kase.id },
+        data: {
+          ...(input.description !== undefined ? { userStatement: input.description.trim() || null } : {}),
+          ...(input.hasEvidence !== undefined ? { hasEvidence: input.hasEvidence } : {}),
+        },
+      });
     }
     const result = await generateDocumentTool.handler(
       { caseId: kase.id, documentType: 'bezwaarschrift' },

@@ -118,5 +118,40 @@ describe('model tiers', () => {
     expect(result.generated).toBe(true);
     expect(result.citationWarnings).toEqual(['999']);
   });
+
+  it('builds the letter around the user\'s grounds stored by the analysis step', async () => {
+    const kase = await createTestCase({
+      facts: {
+        authority: { value: 'CJIB', source: 'document', needsConfirmation: false },
+        offence: { value: 'snelheidsovertreding', source: 'document', needsConfirmation: false },
+        reference_number: { value: 'ABC123', source: 'document', needsConfirmation: false },
+        fine_amount: { value: 104, source: 'document', needsConfirmation: false },
+        allowed_speed: { value: 100, source: 'document', needsConfirmation: false },
+      },
+    });
+    const story = 'De matrixborden gaven 120 aan omdat de spitsstrook open was.';
+    createSpy.mockResolvedValueOnce(
+      claudeJsonResponse({
+        strength: 'redelijk',
+        summary: 'x',
+        inFavor: [],
+        potentialIssues: [],
+        counterArgument: 'x',
+        advice: 'x',
+      }) as never,
+    );
+    const analysis = await supertest(app).post(`/cases/${kase.id}/analysis`).send({ description: story, hasEvidence: true });
+    expect(analysis.status).toBe(200);
+
+    createSpy.mockResolvedValueOnce(claudeJsonResponse({ paragraphs: ['Geachte heer/mevrouw,'] }) as never);
+    const objection = await supertest(app).post(`/cases/${kase.id}/objection`).send();
+    expect(objection.body.generated).toBe(true);
+
+    const request = lastRequest();
+    const content = request.content ?? (request.messages as { content: string }[])[0].content;
+    expect(String(content)).toContain(`Verweer van de gebruiker (de kern van de brief):\n${story}`);
+    expect(String(content)).toContain('Heeft de gebruiker aanvullend bewijs: ja');
+    expect(String(request.system)).toMatch(/Schrijf nooit iets dat de overtreding erkent/);
+  });
 });
 
