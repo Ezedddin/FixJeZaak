@@ -1,12 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, FileSignature, FileText, MessageCircle } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { CaseTimeline } from '@/components/case';
 import { BottomSheet, Button, DeadlineBadge, ScreenHeader, StatusBadge } from '@/components/ui';
 import { DocumentCard } from '@/components/document/DocumentCard';
 import { colors, radius, shadow, spacing, typography } from '@/constants/theme';
+import { syncFilingStatus } from '@/services/filingSync';
 import { mandateService } from '@/services/mandateService';
 import { useCasesStore, selectCaseById } from '@/store/casesStore';
 import { caseStatusMeta } from '@/utils/caseStatus';
@@ -22,6 +23,11 @@ export default function CaseDashboardScreen() {
   const [docsSheetVisible, setDocsSheetVisible] = useState(false);
   const [filing, setFiling] = useState(false);
   const [filingError, setFilingError] = useState<string | null>(null);
+  const awaitingFiling = Boolean(legalCase?.filingRequestedAt) && legalCase?.status === 'ready_to_submit';
+
+  useEffect(() => {
+    if (awaitingFiling) void syncFilingStatus();
+  }, [awaitingFiling]);
 
   if (!legalCase) {
     return (

@@ -3,6 +3,7 @@ import express from 'express';
 import { env } from './env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { actionsRouter } from './routes/actions.js';
+import { adminRouter } from './routes/admin.js';
 import { assessmentRouter } from './routes/assessment.js';
 import { bookingsRouter } from './routes/bookings.js';
 import { mandatesRouter } from './routes/mandates.js';
@@ -32,5 +33,6 @@ app.use('/intake', intakeRouter);
 app.use('/tools', toolsRouter);
 app.use('/', bookingsRouter);
 app.use('/', mandatesRouter);
+app.use('/admin', adminRouter);
 
 app.use(errorHandler);

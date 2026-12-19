@@ -4,11 +4,12 @@ import * as Notifications from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/theme';
+import { syncFilingStatus } from '@/services/filingSync';
 import { configureNotifications, syncDeadlineReminders } from '@/services/reminderService';
 import { useCasesStore } from '@/store/casesStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -24,6 +25,30 @@ function DeadlineReminderSync() {
     const timer = setTimeout(() => void syncDeadlineReminders(cases, enabled), 500);
     return () => clearTimeout(timer);
   }, [cases, enabled]);
+
+  return null;
+}
+
+const FILING_POLL_MS = 2 * 60 * 1000;
+
+/** Picks up objections a jurist filed: at start, on return to the app, and every few minutes. */
+function FilingStatusSync() {
+  const hasPending = useCasesStore((state) => state.cases.some((c) => Boolean(c.filingRequestedAt) && c.status === 'ready_to_submit'));
+
+  useEffect(() => {
+    if (!hasPending) return;
+    void syncFilingStatus();
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') void syncFilingStatus();
+    }, FILING_POLL_MS);
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void syncFilingStatus();
+    });
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [hasPending]);
 
   return null;
 }
@@ -52,6 +77,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <StatusBar style="dark" />
         <DeadlineReminderSync />
+        <FilingStatusSync />
         <NotificationTapHandler />
         <Stack
           screenOptions={{

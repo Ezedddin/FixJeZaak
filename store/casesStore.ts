@@ -33,6 +33,7 @@ interface CasesState {
   setMandate: (caseId: string, mandate: CaseMandate) => void;
   revokeMandate: (caseId: string) => void;
   markFilingRequested: (caseId: string) => void;
+  markFiledByFixJeZaak: (caseId: string, filing: { submittedAt: string; juristName?: string; note?: string }) => void;
 }
 
 const DEMO_CASE_IDS = [
@@ -208,6 +209,33 @@ export const useCasesStore = create<CasesState>()(
               timeline: [
                 ...c.timeline,
                 { id: generateId('evt'), type: 'notitie', date: now, title: 'Indienen door FixJeZaak aangevraagd' },
+              ],
+            });
+          }),
+        })),
+
+      markFiledByFixJeZaak: (caseId, filing) =>
+        set((state) => ({
+          cases: state.cases.map((c) => {
+            if (c.id !== caseId) return c;
+            const by = filing.juristName ? ` door ${filing.juristName}` : '';
+            return touch({
+              ...c,
+              status: 'waiting_response',
+              generatedDocument: c.generatedDocument
+                ? { ...c.generatedDocument, status: 'verzonden' }
+                : c.generatedDocument,
+              nextAction: `Je bezwaar is namens jou ingediend${by}. De reactie komt bij FixJeZaak binnen; we laten het je weten.`,
+              timeline: [
+                ...c.timeline,
+                {
+                  id: generateId('evt'),
+                  type: 'verzonden',
+                  date: filing.submittedAt,
+                  title: `Bezwaar ingediend${by}`,
+                  description: filing.note,
+                },
+                { id: generateId('evt'), type: 'notitie', date: filing.submittedAt, title: 'Wachten op reactie' },
               ],
             });
           }),

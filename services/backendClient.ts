@@ -35,6 +35,9 @@ export interface BackendAction {
     paragraphs?: string[];
     usedFacts?: string[];
     usedKnowledge?: Array<{ title: string; sourceUrl: string }>;
+    submittedAt?: string;
+    submittedBy?: { id: string; name: string };
+    juristNote?: string;
   };
   createdAt: string;
   updatedAt: string;
@@ -337,6 +340,10 @@ async function revokeMandate(caseId: string, mandateId: string): Promise<{ manda
   return request(`/cases/${caseId}/mandates/${mandateId}/revoke`, { method: 'POST' });
 }
 
+async function getAction(caseId: string, actionId: string): Promise<BackendAction> {
+  return request(`/cases/${caseId}/actions/${actionId}`);
+}
+
 async function requestSubmission(caseId: string, actionId: string): Promise<{ action: BackendAction }> {
   return request(`/cases/${caseId}/actions/${actionId}/request-submission`, { method: 'POST' });
 }
@@ -363,4 +370,5 @@ export const backendClient = {
   signMandate,
   revokeMandate,
   requestSubmission,
+  getAction,
 };
