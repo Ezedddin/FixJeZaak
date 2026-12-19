@@ -28,3 +28,46 @@ export function factsForPrompt(facts: CaseFacts, opts: { markUnconfirmed?: boole
     })
     .join('\n');
 }
+
+const SIX_WEEKS_MS = 42 * 24 * 60 * 60 * 1000;
+
+function parseDate(value: unknown): Date | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  let match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (match) return new Date(Date.UTC(+match[1], +match[2] - 1, +match[3]));
+  match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(trimmed);
+  if (match) return new Date(Date.UTC(+match[3], +match[2] - 1, +match[1]));
+  return null;
+}
+
+export type DeadlineStatus = 'verstreken' | 'mogelijk_verstreken' | 'loopt_nog' | 'onbekend';
+
+/**
+ * Deterministic deadline check, so the model does not have to do date
+ * arithmetic. A stated deadline in the past is certain; a document date more
+ * than six weeks ago only means the deadline may have passed, because that
+ * date can be the offence date rather than the publication of the decision.
+ */
+export function deadlineStatus(facts: CaseFacts, today: Date = new Date()): DeadlineStatus {
+  const now = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  const deadline = parseDate(facts.objection_deadline?.value);
+  if (deadline) return deadline.getTime() < now ? 'verstreken' : 'loopt_nog';
+  const documentDate = parseDate(facts.date?.value);
+  if (!documentDate) return 'onbekend';
+  return documentDate.getTime() + SIX_WEEKS_MS < now ? 'mogelijk_verstreken' : 'loopt_nog';
+}
+
+export function deadlineForPrompt(facts: CaseFacts, today: Date = new Date()): string {
+  const label = today.toISOString().slice(0, 10);
+  switch (deadlineStatus(facts, today)) {
+    case 'verstreken':
+      return `Datum vandaag: ${label}. Termijn: de uiterste datum voor bezwaar of beroep is verstreken.`;
+    case 'mogelijk_verstreken':
+      return `Datum vandaag: ${label}. Termijn: mogelijk verstreken (de datum op het document ligt meer dan zes weken terug, maar het is niet zeker dat dit de datum van bekendmaking is).`;
+    case 'loopt_nog':
+      return `Datum vandaag: ${label}. Termijn: volgens de gegevens nog niet verstreken.`;
+    default:
+      return `Datum vandaag: ${label}. Termijn: onbekend.`;
+  }
+}

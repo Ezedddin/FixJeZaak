@@ -204,6 +204,8 @@ export function adminPage(nonce: string): string {
          row('Notitie', item.juristNote), row('Dossier', item.caseId)]
       )),
       (item.citationWarnings || []).length ? el('p', { class: 'warn', text: 'Let op: de brief noemt artikel ' + item.citationWarnings.join(', ') + ', dat niet in de kennisbank staat. Controleer dit voor het indienen.' }) : null,
+      item.deadline === 'verstreken' ? el('p', { class: 'warn', text: 'De termijn voor bezwaar of beroep is verstreken. De brief bevat een alinea over te late indiening; vul de reden in of verwijder de alinea.' }) : null,
+      item.deadline === 'mogelijk_verstreken' ? el('p', { class: 'warn', text: 'De termijn is mogelijk verstreken: controleer de datum van bekendmaking. De brief bevat een alinea over te late indiening; vul die in of verwijder hem.' }) : null,
       (item.unverifiedSources || []).length ? el('p', { class: 'warn', text: 'Nog niet door een jurist gecontroleerde bronnen gebruikt: ' + item.unverifiedSources.join('; ') + '.' }) : null,
       el('div', { class: 'actions' }, [
         el('button', { type: 'button', text: 'Brief downloaden', onclick: function () { download('bezwaar-' + item.actionId + '.txt', letterText(item)); } }),

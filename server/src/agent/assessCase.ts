@@ -4,7 +4,7 @@ import { formatSourcesForPrompt, legalSourcesForCase, toKnowledgeResult } from '
 import { runRules } from '../rules/engine.js';
 import type { CaseFacts, KnowledgeResult, RuleResult } from '../types.js';
 import { callClaudeJSON } from './claudeClient.js';
-import { factsForPrompt } from './factsText.js';
+import { deadlineForPrompt, factsForPrompt } from './factsText.js';
 
 const STRENGTHS = ['sterk', 'redelijk', 'zwak', 'onvoldoende_informatie'] as const;
 
@@ -46,7 +46,8 @@ export async function assessCase(
 - Noem in "inFavor" en "potentialIssues" alleen punten die direct volgen uit de feiten, de regel-uitkomsten of het verhaal van de gebruiker. Verzin geen feiten, wetsartikelen of bezwaargronden. Een wetsartikel noem je alleen als het in de kennisbronnen staat, zonder blokhaken in de lopende tekst (bijvoorbeeld "artikel 9 Wahv"), en je geeft de inhoud alleen weer zoals het er letterlijk staat.
 - Ga niet uit van een soort bewijs dat de gebruiker niet heeft genoemd.
 - Lees een artikel niet zo dat het de gebruiker benadeelt als het dat niet letterlijk zegt.
-- Is de uiterste datum voor bezwaar of beroep verstreken ten opzichte van de datum van vandaag, noem dat dan in "potentialIssues".
+- Neem de termijn over zoals die is meegegeven en reken zelf niet met datums. Is de termijn verstreken of mogelijk verstreken, noem dat dan in "potentialIssues" en noem dat een te laat bezwaar of beroep toch kan worden behandeld als de indiener redelijkerwijs niet in verzuim is geweest (alleen met artikel 6:11 Awb als dat in de kennisbronnen staat).
+- Spreek de gebruiker aan met "je". Schrijf niet "de gebruiker", "u", "hij" of "zij".
 - Als er regel-uitkomsten met severity "error" zijn of cruciale gegevens ontbreken, is de strength "onvoldoende_informatie".
 - Gebruik geen percentages en geef geen garanties over de uitkomst.
 - "advice" is één korte aanbevolen vervolgstap.
@@ -54,7 +55,7 @@ Antwoord als JSON: {"strength": ${STRENGTHS.map((s) => `"${s}"`).join(' | ')}, "
     content: `Zaaktype: ${kase.caseType}
 Verhaal van de gebruiker: ${input.description?.trim() || 'niet opgegeven'}
 Heeft de gebruiker aanvullend bewijs: ${input.hasEvidence ? 'ja (soort bewijs niet bekend)' : 'nee'}
-Datum vandaag: ${new Date().toISOString().slice(0, 10)}
+${deadlineForPrompt(facts)}
 
 Feiten van de zaak:
 ${factsForPrompt(facts, { markUnconfirmed: true })}

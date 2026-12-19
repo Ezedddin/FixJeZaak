@@ -4,7 +4,7 @@ import { runRules } from '../../rules/engine.js';
 import type { CaseFacts } from '../../types.js';
 import { createPendingAction } from '../actions.js';
 import { callClaudeJSON } from '../claudeClient.js';
-import { factsForPrompt } from '../factsText.js';
+import { deadlineForPrompt, deadlineStatus, factsForPrompt } from '../factsText.js';
 import {
   citationLabel,
   findUnsupportedCitations,
@@ -91,13 +91,14 @@ Strikte regels:
 - Schrijf geen zinnen over de brief zelf met een wetsartikel erbij (zoals "dit beroepschrift bevat de gronden als bedoeld in artikel 6:5 Awb"). Vormvereisten vul je in door ze te doen, niet door ze te benoemen.
 - Gebruik de naam van de procedure (bezwaar of administratief beroep) en de instantie zoals de kennisbronnen die noemen.
 - Als er geen relevante kennisbron is meegegeven, noem dan geen specifieke wettelijke grondslag; vraag om vernietiging op grond van het verweer en de feitelijke onjuistheid.
-- Invulvelden voor gegevens die je niet hebt: [naam], [adres], [postcode en woonplaats], [geboortedatum], [kenteken], [bankrekeningnummer], [datum] en [handtekening]. Gebruik voor elk gegeven het invulveld met de juiste naam; gebruik nooit [naam] voor iets anders dan de naam.
+- Is de termijn verstreken of mogelijk verstreken, voeg dan direct na de eerste alinea een alinea toe die begint met "[alleen opnemen als de termijn verstreken is]". Vraag daarin de instantie het bezwaar of beroep toch te behandelen omdat de indiener redelijkerwijs niet in verzuim is geweest, verwijs naar artikel 6:11 Awb als dat in de kennisbronnen staat, en gebruik [reden te late indiening] als invulveld. Verzin zelf geen reden. Loopt de termijn nog, schrijf dan niets over de termijn.
+- Invulvelden voor gegevens die je niet hebt: [naam], [adres], [postcode en woonplaats], [geboortedatum], [geboorteplaats], [kenteken], [bankrekeningnummer], [datum] en [handtekening]. Gebruik voor elk gegeven het invulveld met de juiste naam; gebruik nooit [naam] voor iets anders dan de naam.
 Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.`,
         content: `Gegevens uit het besluit (stelling van de instantie):\n${factsForPrompt(facts)}\n\nVerweer van de gebruiker (de kern van de brief):\n${
           kase.userStatement?.trim() || 'De gebruiker heeft geen eigen verweer opgegeven.'
         }\n\nHeeft de gebruiker aanvullend bewijs: ${
           kase.hasEvidence === true ? 'ja' : kase.hasEvidence === false ? 'nee' : 'onbekend'
-        }\n\nRelevante kennisbronnen:\n${
+        }\n\n${deadlineForPrompt(facts)}\n\nRelevante kennisbronnen:\n${
           sources.length > 0
             ? formatSourcesForPrompt(sources)
             : 'Geen relevante kennisbron gevonden — noem geen specifieke wettelijke termijn of grondslag.'
@@ -129,6 +130,7 @@ Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.`,
       })),
       citedArticles,
       citationWarnings,
+      deadline: deadlineStatus(facts),
     });
 
     return { generated: true, actionId: action.id, paragraphs, sources: knowledge, citationWarnings };
