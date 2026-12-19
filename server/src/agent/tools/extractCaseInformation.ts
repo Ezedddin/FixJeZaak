@@ -46,6 +46,7 @@ export const extractCaseInformationTool: ToolDefinition<Input> = {
     let raw: RawExtraction;
     try {
       raw = await callClaudeJSON<RawExtraction>({
+        tier: 'fast',
         system: `Je haalt uitsluitend gegevens uit het document die daadwerkelijk zichtbaar zijn. Vul een veld nooit in op basis van aannames — laat het dan op null staan. Mogelijke velden: ${FIELD_LIST}. Antwoord als JSON object met deze velden (null waar niet aanwezig) plus een "confidence" object dat per ingevuld veld een getal tussen 0 en 1 geeft.`,
         content: [
           buildDocumentContentBlock(document.mimeType, base64),

@@ -50,6 +50,7 @@ export const analyzeDocumentTool: ToolDefinition<Input> = {
 
     try {
       const parsed = await callClaudeJSON<DocumentUnderstanding>({
+        tier: 'fast',
         system:
           'Je beoordeelt alleen of een document leesbaar is en wat voor type document het is. Je haalt hier geen inhoudelijke gegevens uit. Antwoord als JSON: {"readable": boolean, "documentType": string, "notes": string}.',
         content: [

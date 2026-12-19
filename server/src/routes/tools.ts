@@ -2,7 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import { anthropic, buildDocumentContentBlock, callClaudeJSON, MODEL } from '../agent/claudeClient.js';
+import { anthropic, buildDocumentContentBlock, callClaudeJSON, modelParams } from '../agent/claudeClient.js';
 import { env } from '../env.js';
 import { validateBody } from '../middleware/validate.js';
 
@@ -67,6 +67,7 @@ toolsRouter.post('/contract-analysis', upload.single('file'), async (req, res, n
       return;
     }
     const raw = await callClaudeJSON<unknown>({
+      tier: 'quality',
       system: `Je bent de contractanalist van FixJeZaak, een Nederlandse app. Je beoordeelt een contract voor een gewone gebruiker.
 - Bespreek alleen bepalingen die daadwerkelijk in het document staan; citeer of parafraseer ze, verzin geen bepalingen.
 - Geef per relevante bepaling een risico: "hoog" (kan de gebruiker duidelijk benadelen), "gemiddeld" (aandachtspunt) of "laag" (gebruikelijk).
@@ -113,6 +114,7 @@ toolsRouter.post('/contract-draft', validateBody(contractDraftSchema), async (re
   try {
     const input = req.body as z.infer<typeof contractDraftSchema>;
     const raw = await callClaudeJSON<unknown>({
+      tier: 'quality',
       system: `Je stelt een concept-${input.contractType} op naar Nederlands recht voor FixJeZaak.
 - Gebruik alleen de gegevens die de gebruiker geeft. Vul ontbrekende gegevens (bedragen, adressen, termijnen die niet zijn genoemd) NIET zelf in maar zet er [INVULLEN: omschrijving] neer.
 - Schrijf helder, zonder onnodig jargon, met genummerde artikelen.
@@ -150,6 +152,7 @@ toolsRouter.post('/conversation-prep', validateBody(scenarioSchema), async (req,
   try {
     const input = req.body as z.infer<typeof scenarioSchema>;
     const raw = await callClaudeJSON<unknown>({
+      tier: 'fast',
       system: `Je helpt een gebruiker van FixJeZaak een lastig gesprek voor te bereiden. Baseer je volledig op de beschreven situatie; verzin geen feiten over de situatie.
 Geef deze secties, in deze volgorde: "Wat je moet bespreken", "Vragen die je kunt stellen", "Wat je beter niet direct accepteert", "Documenten om mee te nemen", "Mogelijke argumenten van de ${input.counterpartyRole}". Maximaal 5 korte punten per sectie.
 ${NOT_ADVICE}
@@ -187,8 +190,7 @@ toolsRouter.post('/roleplay', validateBody(roleplaySchema), async (req, res, nex
     }
 
     const response = await anthropic.messages.create({
-      model: MODEL,
-      max_tokens: 400,
+      ...modelParams('fast', 400),
       system: `Dit is een oefengesprek in de app FixJeZaak. Jij speelt de ${input.counterpartyRole}; de gebruiker oefent een lastig gesprek met jou.
 Situatie volgens de gebruiker: ${input.situation}
 - Blijf in je rol en reageer realistisch: zakelijk, soms kritisch, maar nooit beledigend.

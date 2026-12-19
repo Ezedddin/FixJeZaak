@@ -25,6 +25,7 @@ intakeRouter.post('/classify', validateBody(classifySchema), async (req, res, ne
     }
     const { text } = req.body as z.infer<typeof classifySchema>;
     const raw = await callClaudeJSON<unknown>({
+      tier: 'fast',
       system: `Je bent onderdeel van FixJeZaak, een Nederlandse juridische app. Bepaal de meest passende categorie voor de situatie van de gebruiker en bedenk een korte, neutrale Nederlandse titel (max 5 woorden). Antwoord als JSON: {"category": ${CASE_CATEGORIES.map((c) => `"${c}"`).join(' | ')}, "title": string}.`,
       content: `Situatie van de gebruiker:\n"${text}"`,
       maxTokens: 200,

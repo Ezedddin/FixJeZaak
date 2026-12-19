@@ -22,7 +22,7 @@ app.use(cors({ origin: env.corsOrigin }));
 app.use(express.json({ limit: '2mb' }));
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, model: env.anthropicModel, aiConfigured: Boolean(env.anthropicApiKey) });
+  res.json({ ok: true, model: env.anthropicModel, modelFast: env.anthropicModelFast, aiConfigured: Boolean(env.anthropicApiKey) });
 });
 
 app.use('/cases', casesRouter);

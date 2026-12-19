@@ -67,6 +67,7 @@ export const generateDocumentTool: ToolDefinition<Input> = {
     let paragraphs: string[];
     try {
       const result = await callClaudeJSON<{ paragraphs: string[] }>({
+        tier: 'quality',
         system:
           'Je schrijft een formeel, feitelijk Nederlands bezwaarschrift. Gebruik UITSLUITEND de gegeven feiten en kennisbronnen. Verzin geen wetsartikelen of bezwaargronden die niet in de meegegeven kennis staan. Als er geen relevante kennisbron is meegegeven, baseer het bezwaar dan puur op de feitelijke onjuistheid/onderbouwing en vraag om heroverweging, zonder een specifieke wettelijke grondslag te noemen. Antwoord als JSON: {"paragraphs": string[]} — elke alinea een apart element.',
         content: `Gevalideerde feiten van de zaak:\n${factsToText(facts)}\n\nRelevante kennisbronnen:\n${

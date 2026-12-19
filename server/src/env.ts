@@ -7,7 +7,11 @@ import 'dotenv/config';
  */
 export const env = {
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? '',
-  anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5',
+  // Two tiers: the stronger model writes the objection letters, case
+  // assessments and contract work; the cheaper one handles intake, reading
+  // documents, the chat assistant and conversation practice.
+  anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
+  anthropicModelFast: process.env.ANTHROPIC_MODEL_FAST || 'claude-haiku-5-5',
   port: Number(process.env.PORT) || 4000,
   corsOrigin: process.env.CORS_ORIGIN || '*',
   adminToken: process.env.ADMIN_TOKEN ?? '',

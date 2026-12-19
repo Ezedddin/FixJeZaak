@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { db } from '../db.js';
-import { anthropic, MODEL } from './claudeClient.js';
+import { anthropic, modelParams } from './claudeClient.js';
 import { SYSTEM_PROMPT } from './systemPrompt.js';
 import { CLAUDE_TOOL_DEFINITIONS, runTool } from './tools/index.js';
 
@@ -43,8 +43,7 @@ export async function runAgentTurn(caseId: string, userMessage: string) {
     let response;
     try {
       response = await anthropic.messages.create({
-        model: MODEL,
-        max_tokens: 1200,
+        ...modelParams('fast', 1200),
         system: SYSTEM_PROMPT,
         tools: CLAUDE_TOOL_DEFINITIONS,
         messages,

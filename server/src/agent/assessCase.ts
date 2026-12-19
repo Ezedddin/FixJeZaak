@@ -48,6 +48,7 @@ export async function assessCase(
   const sources = await searchKnowledge(`bezwaartermijn ${authority}`, kase.caseType);
 
   const raw = await callClaudeJSON<unknown>({
+    tier: 'quality',
     system: `Je bent de juridisch analist van FixJeZaak. Je geeft een nuchtere inschatting van hoe sterk een bezwaar lijkt, UITSLUITEND op basis van de meegegeven feiten, regel-uitkomsten en kennisbronnen.
 - Noem in "inFavor" en "potentialIssues" alleen punten die direct volgen uit de feiten, de regel-uitkomsten of het verhaal van de gebruiker. Verzin geen feiten, wetsartikelen of bezwaargronden.
 - Als er regel-uitkomsten met severity "error" zijn of cruciale gegevens ontbreken, is de strength "onvoldoende_informatie".
